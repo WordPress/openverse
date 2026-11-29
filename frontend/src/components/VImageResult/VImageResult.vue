@@ -68,9 +68,8 @@ const imageLink = computed(() => {
 
 /**
  * The sources to try in order: the thumbnail, then the original image, then
- * the placeholder. Comparing `img.src` with the image URL to find the next
- * source looped forever when the placeholder failed too, or when the browser
- * had normalized the URL, and requested the original image on every turn.
+ * the placeholder. An index picks the source, because `img.src` holds the URL
+ * as the browser normalized it, so comparing it with the image URL can fail.
  */
 const imageSources = computed(() => [
   ...new Set([imageUrl.value, toAbsolutePath(props.image.url), errorImage]),
