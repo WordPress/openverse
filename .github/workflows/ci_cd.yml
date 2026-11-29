@@ -20,12 +20,11 @@ on:
         default: false
 
 concurrency:
-  # A pull request's new commit cancels the run of its previous one. Every
-  # other run gets a group of its own, because GitHub keeps only one pending
-  # run per group and cancels the others, and a cancelled run on `main` never
-  # publishes its commit's images or docs. Runs can then finish out of order, so
-  # the jobs that publish or deploy only move forward: see `publish-images`,
-  # `deploy-frontend`, `deploy-api` and `emit-docs`.
+  # Only a pull request cancels its earlier runs. GitHub cancels all but one
+  # pending run per group, and a cancelled run on `main` never publishes, so
+  # every other run gets its own group. Runs can then finish out of order, so
+  # `publish-images`, `deploy-frontend`, `deploy-api` and `emit-docs` only move
+  # forward.
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -195,7 +194,8 @@ jobs:
           cache-to: type=gha,scope=${{ matrix.image }}
           outputs: type=docker,dest=/tmp/${{ matrix.image }}.tar
           build-contexts: ${{ matrix.build-contexts }}
-          # `publish-images` and the staging deploys read the commit from `latest`
+          # `publish-images` and the staging deploys read this label to tell which
+          # commit `latest` was built from
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
           build-args: |
@@ -1290,9 +1290,8 @@ jobs:
           docker tag "openverse-${{ matrix.image }}" "$IMAGE:$IMAGE_TAG"
           docker push "$IMAGE:$IMAGE_TAG"
 
-          # Runs on `main` can finish out of order, so don't move `latest` back
-          # to an older commit. Images from before the revision label have none,
-          # and an image dispatched from a branch has diverged from `main`.
+          # Runs on `main` can finish out of order, so a push doesn't move
+          # `latest` back to an older commit.
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             latest=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{ json .Image }}' \
               | jq -r '.config.Labels["org.opencontainers.image.revision"] // empty' || true)
@@ -1340,9 +1339,9 @@ jobs:
         working-directory: automations/python/workflows
         run: python get_commit_message.py
 
-      # Runs on `main` can finish out of order. Only the run whose commit
-      # `latest` was built from deploys, so staging never goes back to an
-      # older commit.
+      # Runs on `main` can finish out of order, so a run doesn't deploy when
+      # `latest` is built from another commit, and staging never goes back to
+      # an older commit.
       - name: Check that `latest` is this commit
         id: latest
         if: github.event_name == 'push'
@@ -1435,9 +1434,9 @@ jobs:
         working-directory: automations/python/workflows
         run: python get_commit_message.py
 
-      # Runs on `main` can finish out of order. Only the run whose commit
-      # `latest` was built from deploys, so staging never goes back to an
-      # older commit.
+      # Runs on `main` can finish out of order, so a run doesn't deploy when
+      # `latest` is built from another commit, and staging never goes back to
+      # an older commit.
       - name: Check that `latest` is this commit
         id: latest
         if: github.event_name == 'push'
