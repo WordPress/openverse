@@ -213,7 +213,18 @@ def identify_stale_envfiles(
     stale_envfiles = defaultdict(set)
     for env in ("staging", "production"):
         bucket = f"openverse-{env}-environment-files"
-        envfiles_to_keep = lt_envfiles_to_keep[env] | task_def_envfiles_to_keep[env]
+        # An environment can have only launch templates or only task definitions
+        envfiles_to_keep = set(lt_envfiles_to_keep.get(env, ())) | set(
+            task_def_envfiles_to_keep.get(env, ())
+        )
+        if not envfiles_to_keep:
+            # Every envfile in the bucket would count as stale, including the
+            # ones that running services use.
+            raise ValueError(
+                f"Found no launch templates or task definitions that use {env} "
+                f"envfiles, so none of the files in {bucket} can be told apart "
+                "from stale ones."
+            )
         objects = s3_hook.conn.list_objects_v2(Bucket=bucket)
 
         for obj in objects["Contents"]:
