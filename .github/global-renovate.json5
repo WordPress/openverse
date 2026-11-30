@@ -11,8 +11,6 @@
   extends: [
     "config:recommended",
     ":preserveSemverRanges",
-    ":automergeMinor",
-    ":automergePr",
     "schedule:monthly",
     "group:monorepos",
   ],
