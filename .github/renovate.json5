@@ -83,9 +83,21 @@
       matchPackageNames: ["vue-i18n", "@nuxtjs/i18n", "@intlify{/,}**"],
     },
     {
-      matchPackageNames: ["/elasticsearch/", "/postgres/", "/redis/"],
+      matchPackageNames: ["/postgres/", "/redis/"],
       matchManagers: ["docker-compose", "dockerfile"],
       enabled: false,
+    },
+    {
+      // Matches the version of the clusters, which Renovate updates in the
+      // infrastructure repository. Merge this first, so CI tests the new
+      // version before the clusters are upgraded. A major upgrade needs its own
+      // review; see docs/UPGRADE-ELASTICSEARCH.md in the infrastructure
+      // repository.
+      matchPackageNames: ["docker.elastic.co/elasticsearch/elasticsearch"],
+      matchManagers: ["docker-compose"],
+      allowedVersions: "<9",
+      groupName: "Elasticsearch",
+      automerge: false,
     },
     {
       // Stay on nginx's stable branch (even minor versions). Moving to a new
