@@ -97,6 +97,7 @@
       matchManagers: ["docker-compose"],
       allowedVersions: "<9",
       groupName: "Elasticsearch",
+      automerge: false,
     },
     {
       // Stay on nginx's stable branch (even minor versions). Moving to a new
