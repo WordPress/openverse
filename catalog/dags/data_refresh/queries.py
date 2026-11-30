@@ -36,7 +36,11 @@ ID_COLUMN_SETUP_QUERY = dedent(
     """
     ALTER TABLE {temp_table_name} ADD COLUMN IF NOT EXISTS
         id serial;
-    CREATE SEQUENCE IF NOT EXISTS id_{temp_table_name}_seq;
+    ALTER TABLE {temp_table_name} ALTER COLUMN id TYPE bigint;
+    CREATE SEQUENCE IF NOT EXISTS id_{temp_table_name}_seq AS bigint;
+    -- The promoted media table keeps this sequence as its id default, so it
+    -- outlives the temp table and must be restarted on every refresh.
+    ALTER SEQUENCE id_{temp_table_name}_seq AS bigint RESTART WITH 1;
     ALTER TABLE {temp_table_name} ALTER COLUMN
         id SET DEFAULT nextval('id_{temp_table_name}_seq'::regclass);
     """
