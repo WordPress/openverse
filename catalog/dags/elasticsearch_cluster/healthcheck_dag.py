@@ -18,14 +18,20 @@ import json
 import logging
 from datetime import datetime
 from textwrap import dedent, indent
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from airflow.providers.elasticsearch.hooks.elasticsearch import ElasticsearchPythonHook
 from airflow.sdk import dag, task
 from airflow.sdk.exceptions import AirflowSkipException
 from elasticsearch import Elasticsearch
 
-from common.constants import DAG_DEFAULT_ARGS, ENVIRONMENTS, PRODUCTION, Environment
+from common.constants import (
+    DAG_DEFAULT_ARGS,
+    ENVIRONMENTS,
+    PRODUCTION,
+    STAGING,
+    Environment,
+)
 from common.elasticsearch import get_es_host
 from common.sensors.utils import is_concurrent_with_any
 from common.slack import send_alert, send_message
@@ -39,9 +45,25 @@ _DAG_ID = "{env}_elasticsearch_cluster_healthcheck"
 ES_ICON = ":elasticsearch_bad:"
 ES_USERNAME = "{env} ES Cluster (via Airflow)"
 
-EXPECTED_NODE_COUNT = 6
-EXPECTED_DATA_NODE_COUNT = 3
-EXPECTED_MASTER_NODE_COUNT = 3
+
+class NodeCounts(NamedTuple):
+    data: int
+    master: int
+
+
+# Keep in sync with `data_node_count` and `master_node_count` of each
+# environment's Elasticsearch module in openverse-infrastructure.
+EXPECTED_NODE_COUNTS = {
+    STAGING: NodeCounts(data=3, master=3),
+    PRODUCTION: NodeCounts(data=4, master=3),
+}
+
+
+def _get_node_counts(response_body: dict) -> NodeCounts:
+    data = response_body["number_of_data_nodes"]
+    return NodeCounts(data=data, master=response_body["number_of_nodes"] - data)
+
+
 MessageType = Literal["alert", "notification"]
 
 
@@ -75,16 +97,15 @@ def _compose_red_status(env: Environment, response_body: dict) -> str:
 
 
 def _compose_unexpected_node_count(env: Environment, response_body: dict) -> str:
-    node_count = response_body["number_of_nodes"]
-    data_node_count = response_body["number_of_data_nodes"]
-    master_node_count = node_count - data_node_count
+    counts = _get_node_counts(response_body)
+    expected = EXPECTED_NODE_COUNTS[env]
 
     message = f"""
-    Elasticsearch {env} cluster node count is *{node_count}*.
-    Expected {EXPECTED_NODE_COUNT} total nodes.
+    Elasticsearch {env} cluster node count is *{response_body["number_of_nodes"]}*.
+    Expected {sum(expected)} total nodes.
 
-    Master nodes: *{master_node_count}* of expected {EXPECTED_MASTER_NODE_COUNT}
-    Data nodes: *{data_node_count}* of expected {EXPECTED_DATA_NODE_COUNT}
+    Master nodes: *{counts.master}* of expected {expected.master}
+    Data nodes: *{counts.data}* of expected {expected.data}
 
     This is a critical status change, *investigate ASAP*.
     If this is expected (e.g., during controlled node or cluster changes), acknowledge immediately with explanation.
@@ -125,7 +146,7 @@ def compose_notification(
     if status == "red":
         return "alert", _compose_red_status(env, response_body)
 
-    if response_body["number_of_nodes"] != EXPECTED_NODE_COUNT:
+    if _get_node_counts(response_body) != EXPECTED_NODE_COUNTS[env]:
         return "alert", _compose_unexpected_node_count(env, response_body)
 
     if status == "yellow":
