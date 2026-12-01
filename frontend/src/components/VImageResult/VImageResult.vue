@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n, useNuxtApp } from "#imports"
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import { IMAGE } from "#shared/constants/media"
 import { singleResultQuery } from "#shared/utils/query-utils"
@@ -67,13 +67,30 @@ const imageLink = computed(() => {
 })
 
 /**
- * If the thumbnail fails to load, try replacing it with the original image URL.
- * If the original image fails, too, use the error image placeholder.
- * @param event - the error event.
+ * The sources to try in order: the thumbnail, then the original image, then
+ * the placeholder. Comparing `img.src` with the image URL to find the next
+ * source looped forever when the placeholder failed too, or when the browser
+ * had normalized the URL, and requested the original image on every turn.
  */
-const onImageLoadError = (event: Event) => {
-  const element = event.target as HTMLImageElement
-  element.src = element.src === props.image.url ? errorImage : props.image.url
+const imageSources = computed(() => [
+  ...new Set([imageUrl.value, toAbsolutePath(props.image.url), errorImage]),
+])
+const sourceIndex = ref(0)
+const imageSrc = computed(
+  () =>
+    imageSources.value[
+      Math.min(sourceIndex.value, imageSources.value.length - 1)
+    ]
+)
+
+/**
+ * Moves to the next source. After the placeholder fails, the image stays
+ * broken.
+ */
+const onImageLoadError = () => {
+  if (sourceIndex.value < imageSources.value.length - 1) {
+    sourceIndex.value += 1
+  }
 }
 /**
  * If the image is not square, on the image load event, update
@@ -167,12 +184,12 @@ const { isHidden: shouldBlur } = useSensitiveMedia(props.image)
           :alt="
             shouldBlur ? `${$t('sensitiveContent.title.image')}` : image.title
           "
-          :src="imageUrl"
+          :src="imageSrc"
           :width="imgWidth"
           :height="imgHeight"
           itemprop="thumbnailUrl"
           @load="getImgDimension"
-          @error="onImageLoadError($event)"
+          @error="onImageLoadError"
         />
         <span
           class="col-span-full row-span-full flex items-center justify-center bg-blur text-default backdrop-blur-xl duration-200 motion-safe:transition-opacity"

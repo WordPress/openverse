@@ -12,7 +12,9 @@ services:
       - ingestion_server
       - api
       - catalog_indexer_worker
-    image: docker.io/postgres:17.9-alpine
+    # Production runs RDS PostgreSQL 17 with automatic minor upgrades; use the
+    # same minor version as `docker/upstream_db/Dockerfile`.
+    image: docker.io/postgres:17.12-alpine
     ports:
       - "50254:5432"
     volumes:
@@ -91,7 +93,7 @@ services:
       - ingestion_server
       - catalog_indexer_worker
       - api
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.8.2
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
     ports:
       - "50292:9200"
     environment:

@@ -1,11 +1,11 @@
 import pytest
 from airflow.sdk.exceptions import AirflowSkipException
 
-from common.constants import PRODUCTION
+from common.constants import PRODUCTION, STAGING
 from elasticsearch_cluster.healthcheck_dag import compose_notification
 
 
-_TEST_ENV = "testing_environment"
+_TEST_ENV = STAGING
 
 
 def _make_response_body(**kwargs):
@@ -110,7 +110,9 @@ def test_compose_notification(
 
 def test_production_compose_notification_data_refresh_running():
     with pytest.raises(AirflowSkipException):
-        cluster_health_response = _make_response_body(status="yellow")
+        cluster_health_response = _make_response_body(
+            status="yellow", number_of_nodes=7, number_of_data_nodes=4
+        )
         compose_notification.function(
             PRODUCTION,
             cluster_health_response,
@@ -119,7 +121,9 @@ def test_production_compose_notification_data_refresh_running():
 
 
 def test_production_compose_notification_data_refresh_not_running():
-    cluster_health_response = _make_response_body(status="yellow")
+    cluster_health_response = _make_response_body(
+        status="yellow", number_of_nodes=7, number_of_data_nodes=4
+    )
     message_type, message = compose_notification.function(
         PRODUCTION,
         cluster_health_response,
