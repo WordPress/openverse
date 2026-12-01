@@ -52,7 +52,7 @@ services:
   plausible_db:
     profiles:
       - frontend
-    image: docker.io/postgres:13.10-alpine
+    image: docker.io/postgres:16-alpine
     expose:
       - "5432"
     volumes:
@@ -65,7 +65,9 @@ services:
   plausible_ch:
     profiles:
       - frontend
-    image: docker.io/clickhouse/clickhouse-server:23.12-alpine
+    image: docker.io/clickhouse/clickhouse-server:24.12-alpine
+    environment:
+      CLICKHOUSE_SKIP_USER_SETUP: 1
     volumes:
       - plausible-clickhouse:/var/lib/clickhouse
       - ./docker/clickhouse/clickhouse-config.xml:/etc/clickhouse-server/config.d/logging.xml:ro,z
@@ -78,7 +80,7 @@ services:
   plausible:
     profiles:
       - frontend
-    image: plausible/analytics:latest
+    image: ghcr.io/plausible/community-edition:v3.2.2
     ports:
       - "50288:8000"
     command: sh -c "sleep 10 && /entrypoint.sh db createdb && /entrypoint.sh db migrate && /entrypoint.sh run"

@@ -30,13 +30,21 @@ not necessary.
 > `ov just frontend/up` may take some time on first run as it will need to
 > download various docker images required for the Plausible stack.
 
+> **Note**
+>
+> If `plausible_db` fails to start with "database files are incompatible with
+> server", your Plausible volumes were created by an older version. Remove them
+> with
+> `docker volume rm openverse_plausible-postgres openverse_plausible-clickhouse`
+> and run `ov just frontend/up` and `ov just frontend/init` again.
+
 ## Access Plausible
 
 Plausible is accessible at <http://0.0.0.0:50288>. The default localhost
 username and password are:
 
 - Username: `deploy@example.com`
-- Password: `deploy`
+- Password: `openverse-plausible`
 
 Our setup script will have already added the "localhost" site used for testing
 the Plausible integration on a locally running Openverse frontend. Refer to
