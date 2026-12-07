@@ -95,7 +95,6 @@ quickstart guides for each part of the Openverse project in the list below:
 /frontend/guides/quickstart.md
 /api/guides/quickstart.md
 /catalog/guides/quickstart.md
-/ingestion_server/guides/quickstart.md
 ```
 
 ## `ov` usage
@@ -262,8 +261,8 @@ different editor if you have a preference.
 
 1. You can <kbd>Ctrl</kbd> + <kbd>C</kbd> to terminate the frontend process.
 
-2. For services running inside Docker, like the API, ingestion server and
-   Plausible, use another `just` recipe to bring them down.
+2. For services running inside Docker, like the API and Plausible, use another
+   `just` recipe to bring them down.
 
    ```bash
    ov just down

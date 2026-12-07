@@ -7,11 +7,11 @@ from a source index (like the `create_new_staging_es_index` DAG does). It is
 used to decouple the steps of creating a new index from the rest of the
 data refresh process.
 
-Staging index creation is handled by the _staging_ ingestion server. The DAG
-triggers the ingestion server `REINDEX` action to create a new index in the
-staging elasticsearch cluster for the given media type, suffixed by the current
-timestamp. The DAG awaits the completion of the index creation and then points
-the `<media_type>-full` alias to the newly created index.
+The DAG creates a new index in the staging elasticsearch cluster for the given
+media type, suffixed by the current timestamp, and fills it from the staging API
+table for that media type on a fleet of staging indexer workers, as the
+`staging_<media_type>_data_refresh` DAG does. Once the index is ready, the DAG
+points the `<media_type>-full` alias to the newly created index.
 
 Required Dagrun Configuration parameters:
 
@@ -30,7 +30,7 @@ This DAG is on a `None` schedule and is run manually.
 
 ## Race conditions
 
-Because this DAG runs on the staging ingestion server and staging elasticsearch
+Because this DAG runs on the staging indexer workers and staging elasticsearch
 cluster, it does _not_ interfere with the `data_refresh` or
 `create_filtered_index` DAGs.
 
@@ -41,29 +41,45 @@ are already running.
 
 from datetime import datetime
 
-from airflow.sdk import TriggerRule, dag
+from airflow.sdk import TriggerRule, dag, task
 from airflow.sdk.definitions.param import Param
 
-from common import ingestion_server, slack
+from common import elasticsearch as es
+from common import slack
 from common.constants import (
     AUDIO,
     DAG_DEFAULT_ARGS,
     MEDIA_TYPES,
     RUN_DATE,
-    XCOM_PULL_TEMPLATE,
+    STAGING,
 )
 from common.sensors.constants import (
     STAGING_DB_CONCURRENCY_TAG,
     STAGING_ES_CONCURRENCY_TAG,
 )
 from common.sensors.utils import prevent_concurrency_with_dags_with_tag
-from elasticsearch_cluster.recreate_staging_index.recreate_full_staging_index import (
-    DAG_ID,
-    create_index,
-    get_target_alias,
-    point_alias,
-    should_delete_index,
+from data_refresh.data_refresh_types import DATA_REFRESH_CONFIGS
+from data_refresh.distributed_reindex import perform_distributed_reindex
+from data_refresh.es_mapping import index_settings
+
+
+DAG_ID = "recreate_full_staging_index"
+
+# The poke interval and timeouts of the largest data refresh, so that they cover
+# every media type.
+REINDEX_CONFIG = max(
+    DATA_REFRESH_CONFIGS.values(), key=lambda config: config.indexer_worker_timeout
 )
+
+
+@task
+def get_target_alias(media_type: str, target_alias_override: str):
+    return target_alias_override or f"{media_type}-full"
+
+
+@task
+def get_index_config(media_type: str, index_name: str) -> dict:
+    return {"index": index_name, "body": index_settings(media_type)}
 
 
 @dag(
@@ -125,74 +141,67 @@ def recreate_full_staging_index():
         tag=STAGING_DB_CONCURRENCY_TAG,
     )
 
+    es_host = es.get_es_host(environment=STAGING)
+
     target_alias = get_target_alias(
         media_type="{{ params.media_type }}",
         target_alias_override="{{ params.target_alias_override }}",
     )
 
     # Suffix the index with a current timestamp.
-    new_index_suffix = ingestion_server.generate_index_suffix.override(
-        trigger_rule=TriggerRule.NONE_FAILED
-    )("full-{{ " + RUN_DATE + " | ts_nodash | lower }}")
+    new_index_name = (
+        "{{ params.media_type }}-full-{{ " + RUN_DATE + " | ts_nodash | lower }}"
+    )
 
-    # Get the index currently aliased by the target_alias, in case it must be
-    # deleted later.
-    get_current_index_if_exists = ingestion_server.get_current_index(
-        target_alias, http_conn_id="staging_data_refresh"
+    index_config = get_index_config(
+        media_type="{{ params.media_type }}", index_name=new_index_name
     )
 
     # Create the new Elasticsearch index
-    do_create_index = create_index(
-        media_type="{{ params.media_type }}", index_suffix=new_index_suffix
-    )
+    create_index = es.create_index(index_config=index_config, es_host=es_host)
 
-    # Actually point the alias
-    do_point_alias = point_alias(
+    # Fill the index from the staging API table
+    reindex = perform_distributed_reindex(
+        es_host=es_host,
+        environment="{{ var.value.ENVIRONMENT }}",
+        target_environment=STAGING,
         media_type="{{ params.media_type }}",
+        table_name="{{ params.media_type }}",
+        target_index=new_index_name,
+        poke_interval=REINDEX_CONFIG.reindex_poke_interval,
+        timeout=REINDEX_CONFIG.indexer_worker_timeout,
+    )
+
+    replicas = es.enable_replicas(es_host=es_host, index_names=[new_index_name])
+    replicas_ready = es.wait_for_green_indices.override(
+        poke_interval=REINDEX_CONFIG.reindex_poke_interval,
+        timeout=REINDEX_CONFIG.index_readiness_timeout.total_seconds(),
+    )(es_host=es_host, index_names=[new_index_name])
+
+    # Point the alias, and delete the index it pointed to before if requested
+    do_point_alias = es.point_alias(
+        es_host=es_host,
+        target_index=new_index_name,
         target_alias=target_alias,
-        index_suffix=new_index_suffix,
-    )
-
-    check_if_should_delete_index = should_delete_index(
-        should_delete="{{ params.delete_old_index }}",
-        old_index=XCOM_PULL_TEMPLATE.format(
-            get_current_index_if_exists.task_id, "return_value"
-        ),
-    )
-
-    # Branch only reached if check_if_should_delete_index is True.
-    # Deletes the old index pointed to by the target_alias after the alias has been
-    # unlinked.
-    delete_old_index = ingestion_server.trigger_task(
-        action="DELETE_INDEX",
-        model="{{ params.media_type }}",
-        data={
-            "index_suffix": XCOM_PULL_TEMPLATE.format(
-                get_current_index_if_exists.task_id, "return_value"
-            ),
-        },
-        http_conn_id="staging_data_refresh",
+        should_delete_old_index="{{ params.delete_old_index }}",
     )
 
     notify_complete = slack.notify_slack.override(
         task_id="notify_complete", trigger_rule=TriggerRule.NONE_FAILED
     )(
         text=(
-            "Finished creating full staging index `{{ params.media_type }}-"
-            f"{new_index_suffix}` aliased to `{target_alias}`."
+            f"Finished creating full staging index `{new_index_name}` aliased to "
+            f"`{target_alias}`."
         ),
         username="Full Staging Index Creation",
     )
 
     # Set up dependencies
-    prevent_concurrency_es >> target_alias
-    prevent_concurrency_db >> target_alias
+    prevent_concurrency_es >> es_host
+    prevent_concurrency_db >> es_host
 
-    target_alias >> get_current_index_if_exists >> new_index_suffix
-    new_index_suffix >> do_create_index >> do_point_alias
-    do_point_alias >> check_if_should_delete_index
-    check_if_should_delete_index >> [delete_old_index, notify_complete]
-    delete_old_index >> notify_complete
+    es_host >> target_alias >> index_config >> create_index >> reindex
+    reindex >> replicas >> replicas_ready >> do_point_alias >> notify_complete
 
 
 recreate_full_staging_index()

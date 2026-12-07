@@ -25,7 +25,6 @@ jobs:
           - api
           - frontend
           - catalog
-          - ingestion_server
 
     steps:
       - uses: actions/checkout@v7

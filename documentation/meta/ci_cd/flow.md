@@ -164,8 +164,8 @@ which builds the images, and to the `build-frontend-images` job, which builds
 the frontend images separately because no tests use them.
 
 If `determine-images` finds no images to build, which can happen if there are no
-changes to the catalog, ingestion server, API or frontend, the `build-images`
-and `build-frontend-images` jobs will be skipped.
+changes to the catalog, API or frontend, the `build-images` and
+`build-frontend-images` jobs will be skipped.
 
 ```{mermaid}
 flowchart TD
@@ -197,8 +197,8 @@ flowchart TD
 
 ## Dockerised tests
 
-The tests for the catalog, ingestion server and API all use Docker containers of
-their services in the tests. Thus, this stage of testing occurs after the
+The tests for the catalog and API all use Docker containers of their services in
+the tests. Thus, this stage of testing occurs after the
 [Docker preparation](#docker-preparation) stage. Unlike the frontend tests, they
 do not depend on the `lint` job, as that is already present as a dependency of
 the `build-images` job.
@@ -216,19 +216,14 @@ flowchart TD
   get-changes -- catalog == true --- x
   x[&nbsp] --> test-cat & catalog-checks
 
-  get-changes -- ingestion_server == true --- y
-  y[&nbsp] --> test-ing
-
   get-changes -- api == true --- z
   z[&nbsp] --> test-api & django-checks
 
-  build-images -- success --- x & y & z
+  build-images -- success --- x & z
 
   subgraph dockerised_tests[Dockerised tests]
     test-cat
     catalog-checks
-
-    test-ing
 
     test-api
     django-checks
@@ -241,7 +236,6 @@ flowchart TD
   django-checks -- skipped --> bypass-django-checks
 
   style x height:0
-  style y height:0
   style z height:0
   style preparation opacity:0.3
   style docker_preparation opacity:0.3
@@ -251,7 +245,6 @@ flowchart TD
 
 - [`test-cat`](./jobs/catalog.md#test-cat)
 - [`catalog-checks`](./jobs/catalog.md#catalog-checks)
-- [`test-ing`](./jobs/ingestion_server.md#test-ing)
 - [`test-api`](./jobs/api.md#test-api)
 - [`django-checks`](./jobs/api.md#django-checks)
 - [`bypass-django-checks`](#bypass-jobs)
@@ -279,7 +272,6 @@ flowchart TD
 
   subgraph dockerised_tests[Dockerised tests]
     test-cat
-    test-ing
     test-api
   end
 
@@ -289,7 +281,7 @@ flowchart TD
 
   get-changes -- documentation == true &#124&#124 frontend == true  --> emit-docs
   build-docs -- success --> emit-docs
-  test-cat & test-ing & test-api & nuxt-build -. success/skipped .-> emit-docs
+  test-cat & test-api & nuxt-build -. success/skipped .-> emit-docs
 
   style preparation opacity:0.3
   style frontend_tests opacity:0.3
@@ -314,8 +306,8 @@ observed by `get-changes`. This information is passed to the `publish-images`
 job, which publishes the images.
 
 If `determine-images` finds no images to publish, which can happen if there are
-no changes to the catalog, ingestion server, API or frontend, the
-`publish-images` job will be skipped.
+no changes to the catalog, API or frontend, the `publish-images` job will be
+skipped.
 
 ```{mermaid}
 flowchart TD
@@ -335,7 +327,6 @@ flowchart TD
 
   subgraph dockerised_tests[Dockerised tests]
     test-cat
-    test-ing
     test-api
   end
 
@@ -346,7 +337,7 @@ flowchart TD
   get-image-tag -- image_tag --> publish-images
   determine-images -- do_publish,publish_matrix --> publish-images
   build-images & build-frontend-images -- success/skipped --> publish-images
-  test-cat & test-ing & test-api & nuxt-build -. success/skipped .-> publish-images
+  test-cat & test-api & nuxt-build -. success/skipped .-> publish-images
 
   style preparation opacity:0.3
   style docker_preparation opacity:0.3

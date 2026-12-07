@@ -51,7 +51,7 @@ ENV PATH="${PNPM_BIN}:${N_PREFIX}/bin:${HOME}/.local/bin:${PATH}"
 #
 # pipx dependencies:
 # - httpie: CLI HTTP client
-# - pipenv, uv: Python package managers
+# - uv: Python package manager
 # - prek: Git pre-commit and pre-push hook manager
 # - pgcli: PostgreSQL CLI
 #
@@ -85,7 +85,7 @@ RUN mkdir -p $HOME/.local/bin \
   && dnf5 clean all \
   && pipx install --global \
     httpie \
-    pipenv uv \
+    uv \
     pgcli \
     prek==${PREK_VERSION} \
   && npm install -g \
