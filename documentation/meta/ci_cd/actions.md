@@ -27,7 +27,7 @@ Sets up the runtime environment for a job. It sets up our task runner of choice,
 [`just`](/general/general_setup.md#included-tools) and also the specified
 languages and their respective package managers.
 
-- Python (and Pipenv)
+- Python (and uv)
 - Node.js (and pnpm)
 
 **Inputs:**
@@ -65,7 +65,7 @@ input, passing a space-separated list of image names.
 
 ```typescript
 {
-  setup_images: string // default: 'upstream_db ingestion_server catalog api api_nginx frontend'
+  setup_images: string // default: 'upstream_db catalog_indexer_worker catalog api api_nginx frontend'
 }
 ```
 

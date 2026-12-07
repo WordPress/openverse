@@ -1,12 +1,13 @@
 """
 # Distributed Reindex TaskGroup
 
-This module contains the Airflow tasks used for orchestrating the reindexing of records from the temporary tables in the downstream (API) database, into a new Elasticsearch index. Reindexing is performed on a fleet of indexer worker EC2 instances, with instance creation and termination managed by Airflow.
+This module contains the Airflow tasks used for orchestrating the reindexing of records from a table in the downstream (API) database, into a new Elasticsearch index. Reindexing is performed on a fleet of indexer worker EC2 instances, with instance creation and termination managed by Airflow.
 """
 
 import functools
 import logging
 import math
+from datetime import timedelta
 from textwrap import dedent
 from urllib.parse import urlparse
 
@@ -34,7 +35,6 @@ from data_refresh.constants import (
     WAIT_FOR_REINDEXING_RETRIES,
     WAIT_FOR_REINDEXING_RETRY_DELAY,
 )
-from data_refresh.data_refresh_types import DataRefreshConfig
 
 
 logger = logging.getLogger(__name__)
@@ -322,14 +322,17 @@ def assert_reindexing_success() -> EmptyOperator:
 
 @task_group(group_id="reindex")
 def reindex(
-    data_refresh_config: DataRefreshConfig,
+    media_type: str,
+    table_name: str,
     target_index: str,
-    filtered_target_index: str,
+    filtered_target_index: str | None,
     launch_template_version_number: int | str,
     start_id: int,
     end_id: int,
     environment: str,
     target_environment: Environment,
+    poke_interval: int,
+    timeout: timedelta,
 ):
     """
     Trigger a reindexing task on a remote indexer worker and wait for it to complete. Once done,
@@ -345,8 +348,8 @@ def reindex(
 
     # Wait for the worker to finish initializing
     await_worker = wait_for_worker.override(
-        poke_interval=data_refresh_config.reindex_poke_interval,
-        timeout=data_refresh_config.indexer_worker_timeout.total_seconds(),
+        poke_interval=poke_interval,
+        timeout=timeout.total_seconds(),
     )(environment=environment, instance_id=instance_id)
 
     instance_ip_address = get_instance_ip_address(
@@ -356,8 +359,8 @@ def reindex(
     status_url = trigger_reindexing_task(
         server=instance_ip_address,
         data={
-            "model_name": data_refresh_config.media_type,
-            "table_name": data_refresh_config.table_mapping.temp_table_name,
+            "model_name": media_type,
+            "table_name": table_name,
             "target_index": target_index,
             "filtered_target_index": filtered_target_index,
             "start_id": start_id,
@@ -366,8 +369,8 @@ def reindex(
     )
 
     await_reindexing = wait_for_reindexing_task.override(
-        poke_interval=data_refresh_config.reindex_poke_interval,
-        timeout=data_refresh_config.indexer_worker_timeout.total_seconds(),
+        poke_interval=poke_interval,
+        timeout=timeout.total_seconds(),
     )(status_url=status_url)
 
     terminate_instance = terminate_indexer_worker.override(
@@ -391,20 +394,24 @@ def perform_distributed_reindex(
     es_host: str,
     environment: str,
     target_environment: Environment,
+    media_type: str,
+    table_name: str,
     target_index: str,
-    filtered_target_index: str,
-    data_refresh_config: DataRefreshConfig,
+    poke_interval: int,
+    timeout: timedelta,
+    filtered_target_index: str | None = None,
 ):
     """
-    Perform the distributed reindex on a fleet of remote indexer workers. Each
-    worker writes every document to both the target and the filtered target index.
+    Perform the distributed reindex of `table_name` on a fleet of remote indexer
+    workers. Each worker writes every document to the target index, and to the
+    filtered target index if one is given.
     """
     id_range = PGExecuteQueryOperator(
         task_id="get_record_id_range",
         conn_id=POSTGRES_API_CONN_IDS.get(target_environment),
         sql=dedent(
             f"""
-            SELECT min(id), max(id) FROM {data_refresh_config.table_mapping.temp_table_name};
+            SELECT min(id), max(id) FROM {table_name};
             """
         ),
         handler=fetch_one_handler,
@@ -426,12 +433,15 @@ def perform_distributed_reindex(
     id_range >> worker_params
 
     perform_reindex = reindex.partial(
-        data_refresh_config=data_refresh_config,
+        media_type=media_type,
+        table_name=table_name,
         target_index=target_index,
         filtered_target_index=filtered_target_index,
         launch_template_version_number=launch_template_version_number,
         environment=environment,
         target_environment=target_environment,
+        poke_interval=poke_interval,
+        timeout=timeout,
     ).expand_kwargs(worker_params)
 
     # Refresh the index at the end, in order to make the documents available for

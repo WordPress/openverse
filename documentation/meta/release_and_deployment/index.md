@@ -164,12 +164,11 @@ Here you can preview the changes included in the release for each app and decide
 whether a release is necessary, as well as adjust monitoring during the
 deployment accordingly.
 
-| Releases filtered by app                                                                |
-| --------------------------------------------------------------------------------------- |
-| [API](https://github.com/WordPress/openverse/releases?q=api-)                           |
-| [Frontend](https://github.com/WordPress/openverse/releases?q=frontend-)                 |
-| [Catalog](https://github.com/WordPress/openverse/releases?q=catalog-)                   |
-| [Ingestion server](https://github.com/WordPress/openverse/releases?q=ingestion-server-) |
+| Releases filtered by app                                                |
+| ----------------------------------------------------------------------- |
+| [API](https://github.com/WordPress/openverse/releases?q=api-)           |
+| [Frontend](https://github.com/WordPress/openverse/releases?q=frontend-) |
+| [Catalog](https://github.com/WordPress/openverse/releases?q=catalog-)   |
 
 The indexer worker does not use releases (because they always run the Docker
 image tagged `latest`).
@@ -185,7 +184,7 @@ The flow charts below describe the flow of code from `main` all the way to
 fully automated deployments, and only staging releases are automated. Production
 releases are never automated, but production deployments may be automated as a
 result of a production release. Some applications do not have a clear separation
-between staging and production (catalog, indexer worker, and ingestion server).
+between staging and production (catalog and indexer worker).
 
 Steps that require manual human intervention are designated with squared boxes,
 whereas rounded boxes indicate a step that occurs as a direct and automatic
@@ -208,17 +207,15 @@ the other hand, the indexer workers pull and run the `latest` docker image each
 time they execute. As such, they do not have a formal "deployment" process, nor
 a distinct staging/production release.
 
-The API, frontend, catalog, and ingestion server all experience "true"
-production releases and deployments that are distinct from the release and
-deployment of the `latest` docker image or repository code. The API and frontend
-are automatically deployed whenever a maintainer creates a production release,
-following the same deployment process as their staging counterparts (despite
-having different release processes). Neither the "staging" or "production"
-ingestion servers run the `latest` code in most circumstances, and are usually
-deployed together as a result of a production release. While the catalog always
-runs the latest DAG code (via the DAG sync operation on merges to main), it only
-receives updates to dependencies (including Airflow itself), after a production
-release and subsequent manual deployment.
+The API, frontend, and catalog all experience "true" production releases and
+deployments that are distinct from the release and deployment of the `latest`
+docker image or repository code. The API and frontend are automatically deployed
+whenever a maintainer creates a production release, following the same
+deployment process as their staging counterparts (despite having different
+release processes). While the catalog always runs the latest DAG code (via the
+DAG sync operation on merges to main), it only receives updates to dependencies
+(including Airflow itself), after a production release and subsequent manual
+deployment.
 
 ### API and Frontend
 
@@ -399,23 +396,6 @@ flowchart TD
     Merge ---> Build
 
     Build --> IdxWorker o--o RevertRollback
-```
-
-### Ingestion server
-
-As noted above, while there are separate ingestion server instances named
-"staging" and "production", they are rarely configured to run separate code.
-
-```{mermaid}
-flowchart TD
-    Merge["Merge to <code>main</code>"]
-    Build("<u>CI/CD</u>\nVerify code, build/upload docker images\ntagged with <code>latest</code> and the commit hash")
-    Publish[Publish GitHub Release]
-    Tag("Tag the <code>latest</code> ingestion server\n docker image with the release tag based\non the GitHub Release title")
-    Deploy["<u>Infrastructure repository</u>\nAdd the release tag to the ingestion servers's\nTerraform variables and run terraform apply"]
-    ApplyRollback[Redo the previous step, but with the last\nknown working production image tag]
-
-    Merge --> Build --> Publish --> Tag --> Deploy o--o|Rollback| ApplyRollback
 ```
 
 ## Environment variables
