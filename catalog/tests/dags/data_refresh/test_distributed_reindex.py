@@ -6,9 +6,13 @@ import requests
 from airflow.providers.amazon.aws.hooks.ec2 import EC2Hook
 from airflow.sdk import DAG
 from airflow.sdk.timezone import datetime
+from urllib3.connection import HTTPConnection
+from urllib3.connectionpool import HTTPConnectionPool
+from urllib3.exceptions import NewConnectionError, ReadTimeoutError
 
 from common.constants import PRODUCTION
 from data_refresh.constants import (
+    INDEXER_WORKER_CONNECT_RETRIES,
     INDEXER_WORKER_REQUEST_TIMEOUT,
     WAIT_FOR_REINDEXING_RETRIES,
 )
@@ -159,7 +163,7 @@ def _response(status_code, json_body=None):
 def test_trigger_reindexing_task_returns_status_url():
     data = {"model_name": "image", "start_id": 0, "end_id": 10}
     response = _response(202, {"status_check": "http://localhost:8003/task/abc-123"})
-    with mock.patch("requests.post", return_value=response) as post:
+    with mock.patch.object(requests.Session, "post", return_value=response) as post:
         actual = trigger_reindexing_task.function(server="10.0.0.1", data=data)
 
     post.assert_called_once_with(
@@ -176,9 +180,33 @@ def test_trigger_reindexing_task_returns_status_url():
     ],
 )
 def test_trigger_reindexing_task_fails_unless_accepted(status_code, error):
-    with mock.patch("requests.post", return_value=_response(status_code)):
+    with mock.patch.object(
+        requests.Session, "post", return_value=_response(status_code)
+    ):
         with pytest.raises(error):
             trigger_reindexing_task.function(server="10.0.0.1", data={})
+
+
+@mock.patch("data_refresh.distributed_reindex.INDEXER_WORKER_CONNECT_RETRY_DELAY", 0)
+def test_trigger_reindexing_task_retries_refused_connections():
+    refused = NewConnectionError(None, "Connection refused")
+    with mock.patch.object(HTTPConnection, "_new_conn", side_effect=refused) as connect:
+        with pytest.raises(requests.ConnectionError):
+            trigger_reindexing_task.function(server="10.0.0.1", data={})
+
+    assert connect.call_count == INDEXER_WORKER_CONNECT_RETRIES + 1
+
+
+@mock.patch("data_refresh.distributed_reindex.INDEXER_WORKER_CONNECT_RETRY_DELAY", 0)
+def test_trigger_reindexing_task_does_not_resend_a_sent_request():
+    timed_out = ReadTimeoutError(None, "/task", "Read timed out")
+    with mock.patch.object(
+        HTTPConnectionPool, "_make_request", side_effect=timed_out
+    ) as send:
+        with pytest.raises(requests.ReadTimeout):
+            trigger_reindexing_task.function(server="10.0.0.1", data={})
+
+    send.assert_called_once()
 
 
 @pytest.mark.parametrize(
