@@ -4,9 +4,11 @@ created and refreshed before index promotion runs. These dependencies can be bro
 unexpected ways so it is important to verify that the most critical ones are preserved.
 """
 
+import gc
 import logging
 
 from airflow.models import DagBag
+from airflow.serialization.serialized_objects import DagSerialization
 
 
 logger = logging.getLogger(__name__)
@@ -76,8 +78,8 @@ def test_dependencies_promote_table_task():
             "filter_sensitive_documents.refresh_index",
             "enable_replicas",
             "wait_for_green_indices",
-            "promote_tables.promote_table.remap_table_indices_to_table.create_table_indices",
-            "promote_tables.promote_table.remap_table_constraints_to_table.apply_constraints_to_table",
+            "promote_tables.promote_table.create_table_indices",
+            "promote_tables.promote_table.apply_constraints_to_table",
         ],
     )
 
@@ -110,3 +112,21 @@ def test_alarms_do_not_wait_for_replicas():
 
     assert "filter_sensitive_documents.refresh_index" in upstream_tasks
     assert "wait_for_green_indices" not in upstream_tasks
+
+
+def test_clearing_a_task_keeps_the_task_groups():
+    # Clearing a task builds a subset of the serialized DAG, which breaks the task
+    # groups of the cached DAG when a mapped task group has nested task groups:
+    # https://github.com/apache/airflow/issues/74453
+    dag = DagBag().get_dag("staging_image_data_refresh")
+    serialized_dag = DagSerialization.from_dict(DagSerialization.to_dict(dag))
+
+    serialized_dag.partial_subset(
+        task_ids=["run_distributed_reindex.refresh_index"], include_downstream=True
+    )
+    gc.collect()
+
+    # Both raise a ReferenceError when the task groups are broken
+    serialized_dag.task_group.topological_sort()
+    for task in serialized_dag.tasks:
+        assert isinstance(task.task_group.node_id, str)
