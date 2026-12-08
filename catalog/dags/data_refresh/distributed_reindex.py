@@ -17,6 +17,8 @@ from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import PokeReturnValue, TriggerRule, task, task_group
 from airflow.sdk.exceptions import AirflowSkipException
 from requests import Response
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 from common import elasticsearch as es
 from common.constants import (
@@ -28,6 +30,8 @@ from common.constants import (
 from common.sql import PGExecuteQueryOperator
 from data_refresh.constants import (
     INDEXER_LAUNCH_TEMPLATES,
+    INDEXER_WORKER_CONNECT_RETRIES,
+    INDEXER_WORKER_CONNECT_RETRY_DELAY,
     INDEXER_WORKER_COUNTS,
     INDEXER_WORKER_PORT,
     INDEXER_WORKER_REQUEST_TIMEOUT,
@@ -253,11 +257,28 @@ def trigger_reindexing_task(server: str, data: dict) -> str:
     """
     Start a reindexing task on the indexer worker on `server` and return the URL for
     checking its status.
+
+    The request is retried only when the connection fails, before the worker
+    receives it, as the worker may not be listening yet.
     """
     worker_url = f"http://{server}:{INDEXER_WORKER_PORT}"
-    response = requests.post(
-        f"{worker_url}/task", data=data, timeout=INDEXER_WORKER_REQUEST_TIMEOUT
+    retry = Retry(
+        total=None,
+        connect=INDEXER_WORKER_CONNECT_RETRIES,
+        read=False,
+        other=False,
+        status=False,
+        redirect=False,
+        # urllib3 makes the first retry at once and doubles the delay after that, up
+        # to backoff_max, so every later retry waits the same number of seconds
+        backoff_factor=INDEXER_WORKER_CONNECT_RETRY_DELAY,
+        backoff_max=INDEXER_WORKER_CONNECT_RETRY_DELAY,
     )
+    with requests.Session() as session:
+        session.mount("http://", HTTPAdapter(max_retries=retry))
+        response = session.post(
+            f"{worker_url}/task", data=data, timeout=INDEXER_WORKER_REQUEST_TIMEOUT
+        )
     response.raise_for_status()
     if response.status_code != 202:
         raise ValueError(
