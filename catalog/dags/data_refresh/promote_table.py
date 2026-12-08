@@ -56,6 +56,10 @@ def promote_table(
     temp_table_name: str,
     create_indices_timeout: timedelta,
 ):
+    # The remapping tasks are not in task groups of their own: a task group nested in
+    # this mapped group breaks clearing tasks in this DAG on Airflow 3
+    # (https://github.com/apache/airflow/issues/74453).
+
     # Recreate indices from the original table.
     remap_table_indices = remap_table_indices_to_table(
         postgres_conn_id=postgres_conn_id,
@@ -65,7 +69,7 @@ def promote_table(
     )
 
     # Recreate constraints from the original table.
-    remap_table_constraints = remap_table_constraints_to_table(
+    get_constraints, apply_constraints = remap_table_constraints_to_table(
         postgres_conn_id=postgres_conn_id,
         table_name=downstream_table_name,
         temp_table_name=temp_table_name,
@@ -83,7 +87,8 @@ def promote_table(
         postgres_conn_id=postgres_conn_id, sql_template=go_live_query
     )
 
-    remap_table_indices >> remap_table_constraints >> go_live_query
+    remap_table_indices >> get_constraints
+    apply_constraints >> go_live_query
 
 
 @task_group

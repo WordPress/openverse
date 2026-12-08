@@ -1,14 +1,14 @@
 """
 # Remap Table Indices
 
-This file contains TaskGroups related to rmampping the table indices from the live media table onto the temp table to prepare it for promotion.
+This file contains tasks related to remapping the table indices from the live media table onto the temp table to prepare it for promotion.
 """
 
 import logging
 from datetime import timedelta
 from typing import TypedDict
 
-from airflow.sdk import task, task_group
+from airflow.sdk import task
 
 from common.sql import fetch_all, run_sql
 from data_refresh import queries
@@ -111,7 +111,6 @@ def create_table_indices(
     return index_configs
 
 
-@task_group
 def remap_table_indices_to_table(
     table_name: str,
     temp_table_name: str,

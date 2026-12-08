@@ -1,14 +1,14 @@
 """
 # Remap Table Constraints
 
-This file contains TaskGroups related to remapping the table constraints from the live media table onto the temp table to prepare it for promotion.
+This file contains tasks related to remapping the table constraints from the live media table onto the temp table to prepare it for promotion.
 
 """
 
 import logging
 from typing import TypedDict
 
-from airflow.sdk import task, task_group
+from airflow.sdk import task
 
 from common.sql import run_sql
 from data_refresh import queries
@@ -203,10 +203,13 @@ def apply_constraints_to_table(
         run_sql.function(postgres_conn_id=postgres_conn_id, sql_template=constraint)
 
 
-@task_group
 def remap_table_constraints_to_table(
     table_name: str, temp_table_name: str, postgres_conn_id: str
 ):
+    """
+    Apply all constraints on the main media table to the temp table, and return the
+    first and last tasks so that the caller can set dependencies on them.
+    """
     all_constraints = run_sql.override(task_id="get_all_existing_constraints")(
         postgres_conn_id=postgres_conn_id,
         sql_template=queries.SELECT_ALL_CONSTRAINTS_QUERY,
@@ -221,8 +224,10 @@ def remap_table_constraints_to_table(
         temp_table_name=temp_table_name,
     )
 
-    apply_constraints_to_table(
+    applied_constraints = apply_constraints_to_table(
         postgres_conn_id=postgres_conn_id,
         table_name=table_name,
         constraints=remapped_constraints,
     )
+
+    return all_constraints, applied_constraints
