@@ -57,17 +57,21 @@ class NappyDataIngester(ProviderDataIngester):
 
     @staticmethod
     def _convert_filesize(raw_filesize_string: str) -> int:
-        """Convert sizes from strings to byte integers, ex. "187.8kB" to 188."""
-        FILETYPE_MULTIPLIERS = {"kB": 1000, "MB": 1_000_000, "GB": 1_000_000_000}
-        if isinstance(raw_filesize_string, str) and len(raw_filesize_string) > 2:
-            stripped = raw_filesize_string.strip()
-            if stripped[-2:] in FILETYPE_MULTIPLIERS:
-                try:
-                    units = float(stripped[:-2])
-                except ValueError:
-                    return
-                multiplier = FILETYPE_MULTIPLIERS[stripped[-2:]]
-                return round(units * multiplier)
+        """
+        Convert sizes from strings to byte integers, ex. "187.8kB" to 188.
+        Also accepts the single-letter suffixes, ex. "540.1K" to 540100.
+        """
+        FILETYPE_MULTIPLIERS = {"K": 1000, "M": 1_000_000, "G": 1_000_000_000}
+        if not isinstance(raw_filesize_string, str):
+            return
+        stripped = raw_filesize_string.strip().removesuffix("B")
+        if not stripped or stripped[-1].upper() not in FILETYPE_MULTIPLIERS:
+            return
+        try:
+            units = float(stripped[:-1])
+        except ValueError:
+            return
+        return round(units * FILETYPE_MULTIPLIERS[stripped[-1].upper()])
 
     def get_record_data(self, data: dict) -> dict | None:
         if not (foreign_landing_url := data.get("foreign_landing_url")):
@@ -79,7 +83,7 @@ class NappyDataIngester(ProviderDataIngester):
         if not (foreign_identifier := data.get("foreign_identifier")):
             return None
 
-        thumbnail_url = data.get("url") + "?auto=format&w=600&q=75"
+        thumbnail_url = url.split("?")[0] + "?auto=format&w=600&q=75"
         filesize = self._convert_filesize(data.get("filesize"))
         filetype = data.get("filetype")
         creator = data.get("creator")
@@ -90,7 +94,9 @@ class NappyDataIngester(ProviderDataIngester):
             "saves": data.get("saves"),
             "downloads": data.get("downloads"),
         }
-        raw_tags = data.get("tags").split(",")
+        raw_tags = data.get("tags") or []
+        if isinstance(raw_tags, str):
+            raw_tags = raw_tags.split(",")
         width = data.get("width")
         height = data.get("height")
 
