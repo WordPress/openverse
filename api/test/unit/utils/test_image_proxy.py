@@ -24,6 +24,7 @@ from api.utils.image_proxy import (
     extension,
 )
 from api.utils.image_proxy import get as _photon_get
+from api.utils.image_proxy.wikimedia import WIKIMEDIA_THUMBNAIL_WIDTHS
 from api.utils.tallies import get_monthly_timestamp
 from test.factory.models.image import ImageFactory
 
@@ -41,6 +42,16 @@ TEST_MEDIA_PROVIDER = "foo"
 # otherwise we would need to adjust the runtime code to account for
 # this testing oddity
 THUMBNAIL_WIDTH_PARAM = str(settings.THUMBNAIL_WIDTH_PX)
+
+
+def _wikimedia_width(width: float) -> int:
+    """Return the width wikimedia renders for ``width``, the largest listed width that fits."""
+
+    return max(
+        (value for value in WIKIMEDIA_THUMBNAIL_WIDTHS if value <= width),
+        default=WIKIMEDIA_THUMBNAIL_WIDTHS[0],
+    )
+
 
 TEST_MEDIA_INFO = MediaInfo(
     media_identifier=TEST_MEDIA_IDENTIFIER,
@@ -793,8 +804,9 @@ def test_wikimedia_thumbnail_default_params_small_image():
     )
     width = settings.THUMBNAIL_WIDTH_PX - 1
     image = ImageFactory.create(url=image_url, provider="wikimedia", width=width)
-    # It uses the image width to prevent wikimedia's thumbnail service upscaling the image
-    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-{width}px-Color_icon_yellow.svg.png"
+    # It uses the image width to prevent wikimedia's thumbnail service upscaling the image,
+    # rounded down to a width wikimedia renders
+    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-{_wikimedia_width(width)}px-Color_icon_yellow.svg.png"
 
     pook.on()
     (
@@ -829,8 +841,9 @@ def test_wikimedia_thumbnail_default_params_large_image():
     )
     width = settings.THUMBNAIL_WIDTH_PX + 1
     image = ImageFactory.create(url=image_url, provider="wikimedia", width=width)
-    # Uses the default thumbnail setting because that value is smaller than the width of the image
-    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-{settings.THUMBNAIL_WIDTH_PX}px-Color_icon_yellow.svg.png"
+    # Uses the default thumbnail setting because that value is smaller than the width of the
+    # image, rounded down to a width wikimedia renders
+    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-{_wikimedia_width(settings.THUMBNAIL_WIDTH_PX)}px-Color_icon_yellow.svg.png"
 
     pook.on()
     (
@@ -864,8 +877,9 @@ def test_wikimedia_thumbnail_default_params_unknown_width():
         "https://upload.wikimedia.org/wikipedia/commons/9/9e/Color_icon_yellow.svg"
     )
     image = ImageFactory.create(url=image_url, provider="wikimedia")
-    # Uses the default thumbnail setting because the actual image size is unknown
-    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-{settings.THUMBNAIL_WIDTH_PX}px-Color_icon_yellow.svg.png"
+    # Uses the default thumbnail setting because the actual image size is unknown,
+    # rounded down to a width wikimedia renders
+    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-{_wikimedia_width(settings.THUMBNAIL_WIDTH_PX)}px-Color_icon_yellow.svg.png"
 
     pook.on()
     (
@@ -898,8 +912,9 @@ def test_wikimedia_thumbnail_full_size_params():
     image_url = (
         "https://upload.wikimedia.org/wikipedia/commons/9/9e/Color_icon_yellow.svg"
     )
-    image = ImageFactory.create(url=image_url, provider="wikimedia")
-    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-{image.width}px-Color_icon_yellow.svg.png"
+    image = ImageFactory.create(url=image_url, provider="wikimedia", width=2500)
+    # 2500 is not a width wikimedia renders, so the full-size request falls back to 1920
+    expected_thumbnail_url_path = "upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-1920px-Color_icon_yellow.svg.png"
 
     pook.on()
     (
@@ -939,7 +954,8 @@ def test_wikimedia_thumbnail_uncompressed_params():
     # larger than the actual width of the image
     width = settings.THUMBNAIL_WIDTH_PX + 1
     image = ImageFactory.create(url=image_url, provider="wikimedia", width=width)
-    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/{settings.THUMBNAIL_WIDTH_PX}px-Color_icon_yellow.svg.png"
+    # The default width is rounded down to a width wikimedia renders
+    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/{_wikimedia_width(settings.THUMBNAIL_WIDTH_PX)}px-Color_icon_yellow.svg.png"
 
     pook.on()
     (
@@ -973,8 +989,9 @@ def test_wikimedia_thumbnail_uncompressed_full_size_params():
     image_url = (
         "https://upload.wikimedia.org/wikipedia/commons/9/9e/Color_icon_yellow.svg"
     )
-    image = ImageFactory.create(url=image_url, provider="wikimedia")
-    expected_thumbnail_url_path = f"upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/{image.width}px-Color_icon_yellow.svg.png"
+    image = ImageFactory.create(url=image_url, provider="wikimedia", width=2500)
+    # 2500 is not a width wikimedia renders, so the full-size request falls back to 1920
+    expected_thumbnail_url_path = "upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/1920px-Color_icon_yellow.svg.png"
 
     pook.on()
     (
@@ -999,6 +1016,43 @@ def test_wikimedia_thumbnail_uncompressed_full_size_params():
             width=image.width,
         ),
         request_config=RequestConfig(is_compressed=False, is_full_size=True),
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.pook(start_active=False)
+def test_wikimedia_thumbnail_rounds_down_to_a_supported_width():
+    image_url = (
+        "https://upload.wikimedia.org/wikipedia/commons/9/9e/Color_icon_yellow.svg"
+    )
+    # 600 is not a width wikimedia renders, so the request falls back to 500
+    image = ImageFactory.create(url=image_url, provider="wikimedia", width=600)
+    expected_thumbnail_url_path = "upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Color_icon_yellow.svg/lossy-500px-Color_icon_yellow.svg.png"
+
+    pook.on()
+    (
+        pook.get(settings.PHOTON_ENDPOINT + expected_thumbnail_url_path)
+        .params(
+            {
+                "ssl": "true",
+            }
+        )
+        .header("User-Agent", UA_HEADER)
+        .header("Accept", "image/*")
+        .reply(200)
+        .header("Content-Type", "image/jpeg")
+        .body(MOCK_BODY)
+    )
+
+    photon_get(
+        MediaInfo(
+            media_identifier=image.identifier,
+            media_provider=image.provider,
+            image_url=image_url,
+            width=image.width,
+        ),
+        # full size keeps the requested width independent of the configured thumbnail width
+        request_config=RequestConfig(is_full_size=True),
     )
 
 
