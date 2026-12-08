@@ -286,7 +286,7 @@ jobs:
 
       - name: Run tests
         run: |
-          just catalog/test --extended
+          just catalog/test --extended --cov --cov-report=term
 
   catalog-checks:
     name: Run catalog checks
