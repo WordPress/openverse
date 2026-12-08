@@ -128,6 +128,13 @@ ov just catalog/test
 ov just catalog/test --extended
 ```
 
+To see which parts of the code are covered by the tests, add the `--cov` flag.
+The coverage settings are in `catalog/.coveragerc`:
+
+```shell
+ov just catalog/test --cov --cov-report=term
+```
+
 Edits to the source files or tests can be made on your local machine, then tests
 can be run in the container via the above command to see the effects.
 

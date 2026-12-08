@@ -122,7 +122,7 @@ test-session:
 # Run pytest in a test container under `SERVICE`
 [positional-arguments]
 test *args:
-    just _mount-test bash -c "pytest $@"
+    just _mount-test bash -c 'pytest "$@"' pytest "$@"
 
 #############
 # Utilities #
