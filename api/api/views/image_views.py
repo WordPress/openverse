@@ -5,8 +5,12 @@ from django.shortcuts import aget_object_or_404
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+import django_redis
+import structlog
+from asgiref.sync import sync_to_async
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from PIL import Image as PILImage
+from redis.exceptions import RedisError
 
 from api.constants.media_types import IMAGE_TYPE
 from api.docs.image_docs import (
@@ -29,6 +33,9 @@ from api.serializers.image_serializers import (
 from api.utils import image_proxy
 from api.utils.aiohttp import get_aiohttp_session
 from api.views.media_views import MediaViewSet
+
+
+logger = structlog.get_logger(__name__)
 
 
 @extend_schema(tags=["images"])
@@ -81,16 +88,7 @@ class ImageViewSet(MediaViewSet):
         image = await aget_object_or_404(Image, identifier=identifier)
 
         if not (image.height and image.width):
-            session = await get_aiohttp_session()
-
-            async with session.get(
-                image.url, headers=self.OEMBED_HEADERS
-            ) as image_file:
-                image_content = await image_file.content.read()
-
-            with PILImage.open(io.BytesIO(image_content)) as image_file:
-                width, height = image_file.size
-
+            width, height = await self._get_image_dimensions(image)
             context |= {
                 "width": width,
                 "height": height,
@@ -98,6 +96,43 @@ class ImageViewSet(MediaViewSet):
 
         serializer = self.get_serializer(image, context=context)
         return Response(data=await serializer.adata)
+
+    async def _get_image_dimensions(self, image: Image) -> tuple[int, int]:
+        """
+        Get the width and height of an image that has none on its record.
+
+        The dimensions are read from the image file, and cached in Redis so
+        later requests for the same image do not download it again. The cache
+        entry has no expiry, so it can also be used to backfill the catalog.
+        """
+
+        cache = django_redis.get_redis_connection("default")
+        key = f"imgdims:{str(image.identifier).replace('-', '')}"
+
+        try:
+            cached = await sync_to_async(cache.get)(key)
+        except RedisError:
+            logger.warning("Redis error, cannot get cached image dimensions.")
+            cached = None
+
+        if cached:
+            width, height = cached.decode("utf-8").split(",")
+            return int(width), int(height)
+
+        session = await get_aiohttp_session()
+
+        async with session.get(image.url, headers=self.OEMBED_HEADERS) as image_file:
+            image_content = await image_file.content.read()
+
+        with PILImage.open(io.BytesIO(image_content)) as image_file:
+            width, height = image_file.size
+
+        try:
+            await sync_to_async(cache.set)(key, f"{width},{height}")
+        except RedisError:
+            logger.warning("Redis error, cannot cache image dimensions.")
+
+        return width, height
 
     async def get_image_proxy_media_info(self) -> image_proxy.MediaInfo:
         image = await self.aget_object()
