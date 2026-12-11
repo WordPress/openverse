@@ -755,7 +755,7 @@ class MediaSerializer(BaseModelSerializer):
         if obj.sensitive:
             # We do not currently have any documents marked `mature=true`
             # that were not marked so as a result of a confirmed user report.
-            # This is despite the fact that the ingestion server _does_ copy
+            # This is despite the fact that the indexer worker _does_ copy
             # the mature field from record `meta_data`. If you query for
             # documents in the production image and audio indexes that have
             # `mature=true` but do not have confirmed reports, you will get

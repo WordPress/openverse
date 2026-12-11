@@ -11,13 +11,12 @@ determine if the build assets of a service are fit for
 For different services, different tests are considered to establish
 proof-of-functionality for different use-cases.
 
-| Service          | Docs publish                                                 | GHCR publish                                                | Staging deploy                                              |
-| ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| Catalog          | [`test-cat`](/meta/ci_cd/jobs/catalog.md#test-cat)           | [`test-cat`](/meta/ci_cd/jobs/catalog.md#test-cat)          | [`test-cat`](/meta/ci_cd/jobs/catalog.md#test-cat)          |
-| Ingestion server | [`test-ing`](/meta/ci_cd/jobs/ingestion_server.md#test-ing)  | [`test-ing`](/meta/ci_cd/jobs/ingestion_server.md#test-ing) | [`test-ing`](/meta/ci_cd/jobs/ingestion_server.md#test-ing) |
-| API              | [`test-api`](/meta/ci_cd/jobs/api.md#test-api)               | [`test-api`](/meta/ci_cd/jobs/api.md#test-api)              | [`test-api`](/meta/ci_cd/jobs/api.md#test-api)              |
-| Frontend         | [`playwright`](/meta/ci_cd/jobs/frontend.md#playwright)      | [`playwright`](/meta/ci_cd/jobs/frontend.md#playwright)     | [`playwright`](/meta/ci_cd/jobs/frontend.md#playwright)     |
-| Documentation    | [`build-docs`](/meta/ci_cd/jobs/documentation.md#build-docs) |                                                             |                                                             |
+| Service       | Docs publish                                                 | GHCR publish                                            | Staging deploy                                          |
+| ------------- | ------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------- |
+| Catalog       | [`test-cat`](/meta/ci_cd/jobs/catalog.md#test-cat)           | [`test-cat`](/meta/ci_cd/jobs/catalog.md#test-cat)      | [`test-cat`](/meta/ci_cd/jobs/catalog.md#test-cat)      |
+| API           | [`test-api`](/meta/ci_cd/jobs/api.md#test-api)               | [`test-api`](/meta/ci_cd/jobs/api.md#test-api)          | [`test-api`](/meta/ci_cd/jobs/api.md#test-api)          |
+| Frontend      | [`playwright`](/meta/ci_cd/jobs/frontend.md#playwright)      | [`playwright`](/meta/ci_cd/jobs/frontend.md#playwright) | [`playwright`](/meta/ci_cd/jobs/frontend.md#playwright) |
+| Documentation | [`build-docs`](/meta/ci_cd/jobs/documentation.md#build-docs) |                                                         |                                                         |
 
 ## Rationales
 
@@ -26,12 +25,6 @@ proof-of-functionality for different use-cases.
 The tests for the catalog in `test-cat` are comprehensive and rigorous,
 including extended test suites using the `--extended` flag. Passing these tests
 conclusively proves that the catalog works as intended.
-
-### Ingestion server
-
-The ingestion server integration test in `test-ing` invokes all the key
-functionality of the ingestion server. Passing these tests conclusively proves
-that the ingestion server works as intended.
 
 ### API
 

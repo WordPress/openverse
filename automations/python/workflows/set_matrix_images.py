@@ -60,7 +60,6 @@ includes: dict[str, Include] = {
         context="docker/upstream_db",
     ),
     "catalog": Include(image="catalog", target="cat"),
-    "ingestion_server": Include(image="ingestion_server", target="ing"),
     "catalog_indexer_worker": Include(
         image="catalog_indexer_worker",
         target="indexer_worker",
@@ -97,21 +96,12 @@ if "ci_cd" in changes:
 if "catalog" in changes:
     build_matrix["image"] |= {"upstream_db", "catalog"}
     publish_matrix["image"].add("catalog")
-if "ingestion_server" in changes:
-    build_matrix["image"] |= {
-        "upstream_db",
-        "ingestion_server",
-        "api",
-        "catalog",
-    }
-    publish_matrix["image"].add("ingestion_server")
 if "indexer_worker" in changes:
     build_matrix["image"] |= {"upstream_db", "catalog_indexer_worker", "api"}
     publish_matrix["image"].add("catalog_indexer_worker")
 if "api" in changes:
     build_matrix["image"] |= {
         "upstream_db",
-        "ingestion_server",
         "api",
         "api_nginx",
         "catalog",

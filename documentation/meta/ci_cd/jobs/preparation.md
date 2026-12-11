@@ -15,7 +15,6 @@ changes for the corresponding stack.
 {
   changes: string // JSON-encoded array of modified changesets
   catalog: boolean
-  ingestion_server: boolean
   api: boolean
   frontend: boolean
   documentation: boolean

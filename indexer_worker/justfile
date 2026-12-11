@@ -51,7 +51,7 @@ wait-up: up
 # Wait for the service to be healthy
 @wait host="localhost:50282":
     # The just command on the second line is executed in the context of the
-    # parent directory and so must be prefixed with `ingestion_server/`.
+    # parent directory and so must be prefixed with `indexer_worker/`.
     just ../_loop \
     '"$(just indexer_worker/health {{ host }})" != "200"' \
     "Waiting for the indexer-worker to be healthy..."
@@ -61,7 +61,7 @@ wait-up: up
 ########
 
 # Make a cURL POST request to the service with the given data
-curl-post data host="localhost:50281":
+curl-post data host="localhost:50282":
     STATUS_CODE=$(curl \
       -X POST \
       -H 'Content-Type: application/json' \

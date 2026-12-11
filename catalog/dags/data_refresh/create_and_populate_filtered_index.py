@@ -3,9 +3,6 @@
 
 This file contains TaskGroups related to creating and populating the filtered Elasticsearch indices
 as part of the Data Refresh.
-
-TODO: We'll swap out the create and populate filtered index DAG to use this instead
-of the one defined in the legacy_data_refresh.
 """
 
 import logging

@@ -22,8 +22,6 @@ required for running tests. It does not use the `api` image created in the
 This job is skipped if the API codebase has not changed. Its counterparts are
 
 - [`test-cat`](/meta/ci_cd/jobs/catalog.md#test-cat) for the catalog
-- [`test-ing`](/meta/ci_cd/jobs/ingestion_server.md#test-ing) for the ingestion
-  server
 - [`nuxt-build`](/meta/ci_cd/jobs/frontend.md#nuxt-build) for the frontend
 - [`build-docs`](/meta/ci_cd/jobs/documentation.md#build-docs) for the
   documentation
@@ -35,7 +33,7 @@ This job is treated as the proof of functionality for publishing Docker images
 for the API and deploying the image to staging.
 
 Since the job also initialises the API, it provides a basic verification of the
-ingestion server's core functionality of populating the API database and
+data refresh's core functionality of populating the API database and
 Elasticsearch.
 ```
 

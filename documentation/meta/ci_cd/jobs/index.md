@@ -8,7 +8,6 @@ frontend
 packages
 docker
 catalog
-ingestion_server
 api
 documentation
 deployment

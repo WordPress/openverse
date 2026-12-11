@@ -30,10 +30,6 @@
       addLabels: ["🧱 stack: api"],
     },
     {
-      matchFileNames: ["ingestion_server/**"],
-      addLabels: ["🧱 stack: ingestion server"],
-    },
-    {
       matchFileNames: ["catalog/**", "indexer_worker/**"],
       addLabels: ["🧱 stack: catalog"],
     },
@@ -51,7 +47,6 @@
       matchFileNames: [
         "api/**",
         "catalog/**",
-        "ingestion_server/**",
         "indexer_worker/**",
         "documentation/**",
         "packages/python/openverse-attribution/**",

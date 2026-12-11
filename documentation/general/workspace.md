@@ -35,10 +35,6 @@ multiple sub-stacks of Openverse.
          "path": "openverse/indexer_worker"
        },
        {
-         "name": "ingestion_server",
-         "path": "openverse/ingestion_server"
-       },
-       {
          "name": "api",
          "path": "openverse/api"
        },

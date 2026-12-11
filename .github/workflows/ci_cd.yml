@@ -41,7 +41,6 @@ jobs:
     outputs:
       changes: ${{ steps.paths-filter.outputs.changes }}
       catalog: ${{ contains(fromJson(steps.paths-filter.outputs.changes), 'catalog') }}
-      ingestion_server: ${{ contains(fromJson(steps.paths-filter.outputs.changes), 'ingestion_server') }}
       indexer_worker: ${{ contains(fromJson(steps.paths-filter.outputs.changes), 'indexer_worker') }}
       api: ${{ contains(fromJson(steps.paths-filter.outputs.changes), 'api') }}
       frontend: ${{ contains(fromJson(steps.paths-filter.outputs.changes), 'frontend') }}
@@ -205,7 +204,6 @@ jobs:
             CATALOG_AIRFLOW_VERSION=${{ steps.prepare-build-args.outputs.catalog_airflow_version }}
             INDEXER_WORKER_PY_VERSION=${{ steps.prepare-build-args.outputs.indexer_worker_py_version }}
             API_PY_VERSION=${{ steps.prepare-build-args.outputs.api_py_version }}
-            INGESTION_PY_VERSION=${{ steps.prepare-build-args.outputs.ingestion_py_version }}
             FRONTEND_NODE_VERSION=${{ steps.prepare-build-args.outputs.frontend_node_version }}
             FRONTEND_PNPM_VERSION=${{ steps.prepare-build-args.outputs.frontend_pnpm_version }}
             PGCLI_VERSION=${{ steps.prepare-build-args.outputs.pgcli_version }}
@@ -384,56 +382,6 @@ jobs:
         run: |
           just indexer_worker/test
 
-  ####################
-  # Ingestion server #
-  ####################
-
-  test-ing:
-    name: Run tests for ingestion-server
-    if: |
-      needs.get-changes.outputs.ingestion_server == 'true' ||
-      needs.get-changes.outputs.ci_cd == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs:
-      - get-changes
-      - build-images
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup CI env
-        uses: ./.github/actions/setup-env
-        with:
-          # Python is needed to run the test.
-          setup_nodejs: false
-          # Node.js is not needed to run ingestion server tests.
-          install_recipe: ingestion_server/install
-
-      - name: Load Docker images
-        uses: ./.github/actions/load-img
-        with:
-          run_id: ${{ github.run_id }}
-          setup_images: upstream_db ingestion_server
-
-      - name: Run ingestion-server tests
-        run: |
-          just env
-          just ingestion_server/test-local
-
-      - name: Print ingestion-server test logs
-        run: |
-          just ingestion_server/test-logs > ingestion_server/test/ingestion_logs.txt
-          cat ingestion_server/test/ingestion_logs.txt
-
-      - name: Upload ingestion test logs
-        if: success() || failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ing_logs
-          path: ingestion_server/test/ingestion_logs.txt
-
   #######
   # API #
   #######
@@ -441,7 +389,6 @@ jobs:
   test-api:
     name: Run tests for the API
     if: |
-      needs.get-changes.outputs.ingestion_server == 'true' ||
       needs.get-changes.outputs.api == 'true' ||
       needs.get-changes.outputs.ci_cd == 'true'
     runs-on: ubuntu-latest
@@ -468,7 +415,7 @@ jobs:
         uses: ./.github/actions/load-img
         with:
           run_id: ${{ github.run_id }}
-          setup_images: upstream_db ingestion_server catalog
+          setup_images: upstream_db catalog
 
       # Sets build args specifying versions needed to build Docker image.
       - name: Prepare build args
@@ -565,7 +512,7 @@ jobs:
         uses: ./.github/actions/load-img
         with:
           run_id: ${{ github.run_id }}
-          setup_images: upstream_db ingestion_server api
+          setup_images: upstream_db api
 
       - name: Run check recipe
         run: just ${{ matrix.recipe }}
@@ -1125,7 +1072,6 @@ jobs:
         )
       ) &&
       needs.get-changes.outputs.documentation == 'true' &&
-      (needs.test-ing.result == 'success' || needs.test-ing.result == 'skipped') &&
       (needs.test-api.result == 'success' || needs.test-api.result == 'skipped') &&
       (needs.test-cat.result == 'success' || needs.test-cat.result == 'skipped') &&
       (needs.playwright.result == 'success' || needs.playwright.result == 'skipped') &&
@@ -1134,7 +1080,6 @@ jobs:
     needs:
       - get-changes
       - test-cat
-      - test-ing
       - test-api
       - playwright
       - build-docs
@@ -1245,7 +1190,6 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.perform_deploy)
       ) &&
       needs.determine-images.outputs.do_publish == 'true' &&
-      (needs.test-ing.result == 'success' || needs.test-ing.result == 'skipped') &&
       (needs.test-api.result == 'success' || needs.test-api.result == 'skipped') &&
       (needs.test-cat.result == 'success' || needs.test-cat.result == 'skipped') &&
       (needs.playwright.result == 'success' || needs.playwright.result == 'skipped')
@@ -1253,7 +1197,6 @@ jobs:
       - determine-images
       - get-image-tag
       - build-images
-      - test-ing # test for ingestion server
       - test-api # test for API
       - test-cat # test for catalog
       - playwright # test for frontend

@@ -30,8 +30,8 @@ Updating the Elasticsearch (ES) cluster involves three basic steps:
 - Upgrade the Elasticsearch version used in local development
 - Deploy staging and production clusters with the new version
 - Upgrade the Elasticsearch client versions to match the new version
-  - The API, ingestion server, and catalog all communicate with Elasticsearch
-    and need attention during this step
+  - The API, indexer worker, and catalog all communicate with Elasticsearch and
+    need attention during this step
 
 The order of these steps, in particular when the client versions should be
 updated, depends on the breaking changes in Elasticsearch, its clients, and
@@ -69,22 +69,22 @@ security (i.e., HTTPS, client keys, or other such changes).
 
 #### 1. Determine when to update the client version
 
-The API and ingestion server use
+The API and indexer worker use
 [`elasticsearch-py` and `elasticsearch-dsl`](#dependencies) to build queries and
 communicate with Elasticsearch. Both libraries support pinning client versions
 to Elasticsearch version by
 [appending the major version number to the end of the package name](https://github.com/elastic/elasticsearch-py#compatibility),
 e.g., `elasticsearch7` for the ES 7 client version and `elasticsearch-dsl7` for
-the DSL version for ES 7. This can be useful if Pipenv presents difficulties
-with pinning a particular version.
+the DSL version for ES 7. This can be useful if uv presents difficulties with
+pinning a particular version.
 
 Read the release notes for all ES client versions after the current client
-version. **Check `Pipfile.lock` to confirm the current version as it may not
-necessarily be the version in the `Pipfile`, particularly if it is only minor
-version constrained (uses `~=X.X`)**. Patch versions shouldn't include breaking
-changes, and neither should minor versions, but it's better to read the release
-notes anyway than to find out later that there was an issue we needed to be
-aware of ahead of time. If this is a major version upgrade, you should spend
+version. **Check `uv.lock` to confirm the current version as it may not
+necessarily be the version in the `pyproject.toml`, particularly if it is only
+minor version constrained (uses `~=X.X`)**. Patch versions shouldn't include
+breaking changes, and neither should minor versions, but it's better to read the
+release notes anyway than to find out later that there was an issue we needed to
+be aware of ahead of time. If this is a major version upgrade, you should spend
 extra time reading through the first major version release notes.
 [Elastic publishes comprehensive and straightforward client migration documentation for major version releases](https://www.elastic.co/guide/en/elasticsearch/client/python-api/current/migration.html):
 these notes are required reading for upgrading between major versions.
@@ -96,10 +96,10 @@ forwards compatibility option, so it might be necessary to upgrade the clients
 to the last minor version of the library. In this case, the cluster will be at
 an earlier _minor_ version than the client expects. The ES client should be
 okay, but it is designed to match the cluster version. Luckily our unit and
-integration tests in the API and ingestion server are comprehensive enough to
-have confidence in Elasticsearch client upgrade compatibility because our tests
-run against a real Elasticsearch node, rather than through mocks. Still, better
-safe than sorry, so read the release notes!
+integration tests in the API and indexer worker are comprehensive enough to have
+confidence in Elasticsearch client upgrade compatibility because our tests run
+against a real Elasticsearch node, rather than through mocks. Still, better safe
+than sorry, so read the release notes!
 
 If the current client version is _not_ forwards compatible (perhaps because of a
 security patch or change in cluster authentication) but is backwards compatible,
@@ -205,9 +205,9 @@ and production until the final steps!
 
 #### 5. Run a reindex with the new staging cluster
 
-Update the staging ingestion server to use the new cluster (requires a staging
-deployment) and manually trigger a `REINDEX` job, followed by
-`CREATE_AND_POPULATE_FILTERED_INDEX`. Confirm index settings and mappings are as
+Point Airflow's staging Elasticsearch connection and the staging indexer workers
+to the new cluster and run the `staging_image_data_refresh` and
+`staging_audio_data_refresh` DAGs. Confirm index settings and mappings are as
 expected and that the new documents are retrievable.
 
 #### 6. Point the staging API to the new cluster
@@ -222,7 +222,7 @@ to the new Elasticsearch module in the production root module.
 
 #### 8. Run a data refresh with the new production cluster
 
-Point Airflow and the production ingestion server to the new cluster and run a
+Point Airflow and the production indexer workers to the new cluster and run a
 full data refresh, including any related DAGs like filtered index creation.
 Confirm this works. Do not proceed until we are 100% confident the new cluster
 works as expected. If in doubt, re-run the data refresh and make changes until
