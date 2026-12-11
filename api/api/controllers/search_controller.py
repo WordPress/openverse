@@ -160,6 +160,21 @@ def _post_process_results(
     return results[:page_size]
 
 
+def invalidate_filtered_sources_cache():
+    """
+    Remove the cached list of filtered sources.
+
+    Called when a ``ContentSource`` is saved or deleted, so a change to
+    ``filter_content`` in Django admin applies to the next search instead of
+    after ``FILTER_CACHE_TIMEOUT``.
+    """
+
+    try:
+        cache.delete(FILTERED_SOURCES_CACHE_KEY, version=FILTERED_SOURCES_CACHE_VERSION)
+    except ConnectionError:
+        logger.warning("Redis connect failed, cannot invalidate filtered sources.")
+
+
 def get_excluded_sources_query() -> Q | None:
     """
     Hide data sources from the catalog dynamically.

@@ -987,3 +987,59 @@ def test_get_sources_raises_when_shards_fail_without_complete_counts(
         pytest.raises(IncompleteSourceCounts),
     ):
         search_controller.get_sources("image")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("change", ["create", "update", "delete"])
+def test_content_source_change_invalidates_filtered_sources_cache(
+    change, search_con_cache
+):
+    source = None
+    if change != "create":
+        source = ContentSourceFactory.create(
+            created_on=datetime.now(tz=UTC),
+            source_identifier="source1",
+            source_name="Source 1",
+            filter_content=False,
+        )
+
+    # Cache a stale list, as a search would have done before the change.
+    search_con_cache.set(
+        key=FILTERED_SOURCES_CACHE_KEY,
+        version=FILTERED_SOURCES_CACHE_VERSION,
+        timeout=30,
+        value=["stale_source"],
+    )
+
+    if change == "create":
+        ContentSourceFactory.create(
+            created_on=datetime.now(tz=UTC),
+            source_identifier="source1",
+            source_name="Source 1",
+            filter_content=True,
+        )
+    elif change == "update":
+        source.filter_content = True
+        source.save()
+    else:
+        source.delete()
+
+    assert (
+        search_con_cache.get(
+            key=FILTERED_SOURCES_CACHE_KEY, version=FILTERED_SOURCES_CACHE_VERSION
+        )
+        is None
+    )
+    expected = None if change == "delete" else Terms(source=["source1"])
+    assert search_controller.get_excluded_sources_query() == expected
+
+
+@pytest.mark.django_db
+def test_invalidate_filtered_sources_cache_logs_when_redis_is_unreachable(
+    unreachable_search_con_cache,
+):
+    with capture_logs() as cap_logs:
+        search_controller.invalidate_filtered_sources_cache()
+
+    messages = [record["event"] for record in cap_logs]
+    assert "Redis connect failed, cannot invalidate filtered sources." in messages
