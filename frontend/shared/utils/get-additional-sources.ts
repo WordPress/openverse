@@ -248,13 +248,20 @@ const additionalSourceBuilders: AdditionalSourceBuilder[] = [
 /**
  * Get a list of source builders for a given media type.
  *
+ * The filter keeps only the sources that have a URL builder for the media
+ * type, so the result is typed as always having one. The builders for other
+ * media types are left out of the type because callers only use this one.
+ *
  * @param mediaType - the media type by which to filter source builders
  * @returns a list of additional source builders
  */
-export const getAdditionalSourceBuilders = (
-  mediaType: MediaType
-): AdditionalSourceBuilder[] =>
-  additionalSourceBuilders.filter((source) => source[mediaType])
+export const getAdditionalSourceBuilders = <T extends MediaType>(
+  mediaType: T
+) =>
+  additionalSourceBuilders.filter((source) => source[mediaType]) as Pick<
+    Required<AdditionalSourceBuilder>,
+    T | "name"
+  >[]
 
 /**
  * Get a list of sources for a given media type with the URL populated to show
@@ -264,20 +271,12 @@ export const getAdditionalSourceBuilders = (
  * @param query - the query to show results for in the additional sources
  * @returns a list of additional sources with pre-populated URLs
  */
-export const getAdditionalSources = (
-  mediaType: MediaType,
+export const getAdditionalSources = <T extends MediaType>(
+  mediaType: T,
   query: PaginatedSearchQuery
 ): AdditionalSource[] =>
   getAdditionalSourceBuilders(mediaType).map((source) => {
-    const urlFunc = source[mediaType]
-    // type-guard, never occurs
-    if (!urlFunc) {
-      throw new Error(
-        `Invalid media type ${mediaType} for additional source ${source.name}`
-      )
-    }
-
-    const urlInfo = urlFunc(transformSearchQuery(query))
+    const urlInfo = source[mediaType](transformSearchQuery(query))
     const sourceUrl = new URL(urlInfo.url)
     for (const [key, value] of Object.entries(urlInfo.queryParams)) {
       if (Array.isArray(value)) {
