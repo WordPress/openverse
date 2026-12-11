@@ -49,6 +49,9 @@
             'x-frame-options': [
                 'DENY',
             ],
+            'access-control-allow-origin': [
+                '*',
+            ],
             'x-content-type-options': [
                 'nosniff',
             ],

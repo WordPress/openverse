@@ -162,12 +162,14 @@ watch(error, (err) => {
               </div>
             </template>
           </VMediaDetails>
-          <VRelatedMedia
-            v-if="audio"
-            media-type="audio"
-            :related-to="audio.id"
-            class="mb-12"
-          />
+          <ClientOnly>
+            <VRelatedMedia
+              v-if="audio"
+              media-type="audio"
+              :related-to="audio.id"
+              class="mb-12"
+            />
+          </ClientOnly>
         </div>
       </template>
     </template>
