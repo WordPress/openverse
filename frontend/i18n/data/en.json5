@@ -1,6 +1,10 @@
 {
   "404.title": "The content you’re looking for seems to have disappeared.",
   "404.main": "Go to {link} or search for something similar from the field below.",
+  /** Default page title, shown in the browser tab. " | Openverse" is added after it. */
+  "meta.title": "Openly Licensed Images, Audio and More",
+  /** Default page description, shown by search engines and in link previews. */
+  "meta.description": "Search over 800 million free and openly licensed images, photos, audio, and other media types for reuse and remixing.",
   "hero.subtitle": "Explore more than 800 million creative works",
   "hero.description": "An extensive library of free stock photos, images, and audio, available for free use.",
   "hero.search.placeholder": "Search for content",

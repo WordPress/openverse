@@ -37,7 +37,7 @@ export const useCollectionMeta = ({
       }
     }
 
-    return "Openly Licensed Images, Audio and More | Openverse"
+    return `${t("meta.title")} | Openverse`
   })
 
   return {
