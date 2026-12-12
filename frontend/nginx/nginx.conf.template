@@ -9,6 +9,9 @@
 
 error_log /var/log/nginx/error.log;
 
+# `sec_ch_ua` and `sec_ch_ua_platform` are the browser's client hints. Real
+# Chrome sends the same version there as in the user agent; a crawler that only
+# changes its user agent usually doesn't, so a mismatch can single it out.
 log_format json_combined escape=json
     '{'
     '"time_local":"$time_local",'
@@ -21,6 +24,8 @@ log_format json_combined escape=json
     '"request_time":"$request_time",'
     '"http_referrer":"$http_referer",'
     '"http_user_agent":"$http_user_agent",'
+    '"sec_ch_ua":"$http_sec_ch_ua",'
+    '"sec_ch_ua_platform":"$http_sec_ch_ua_platform",'
     '"upstream_response_time":"$upstream_response_time",'
     '"upstream_cache_status":"$upstream_cache_status",'
     '"http_x_forwarded_for":"$http_x_forwarded_for"'
