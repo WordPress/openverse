@@ -15,13 +15,6 @@ api:
   - docker/nginx/**
   - docker-compose.yml
   - load_sample_data.sh
-ingestion_server:
-  - ingestion_server/**
-  - docker/db/**
-  - docker/es/**
-  - docker/upstream_db/**
-  - docker-compose.yml
-  - load_sample_data.sh
 indexer_worker:
   - indexer_worker/**
   - docker/db/**

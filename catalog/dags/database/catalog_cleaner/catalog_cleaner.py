@@ -12,7 +12,7 @@ differences:
      the database.
   3. It needs slightly different SQL queries to update the data. One change for example,
      is that it only works with the `image` table given that is the only one where the
-     cleaning steps are applied to in the ingestion server.
+     cleaning steps were applied to in the ingestion server.
 """
 
 import logging

@@ -21,8 +21,8 @@ stack from JavaScript and TypeScript on the frontend to Python on the backend.
 
 Openverse spans a tall
 [stack](https://github.com/WordPress/openverse/labels?q=stack), from the catalog
-at the innermost level, followed by the ingestion server, the API and the
-frontend. There is scope of improvement at each level.
+at the innermost level, followed by the API and the frontend. There is scope of
+improvement at each level.
 
 ### Contributor friendliness
 

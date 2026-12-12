@@ -1,4 +1,4 @@
-"""Also see `ingestion_server/constants/media_types.py`."""
+"""Also see `catalog/dags/common/constants.py`."""
 
 from typing import Literal
 

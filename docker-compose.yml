@@ -1,6 +1,5 @@
 include:
   - "catalog/compose.yml"
-  - "ingestion_server/compose.yml"
   - "api/compose.yml"
   - "frontend/compose.yml"
   - "indexer_worker/compose.yml"
@@ -9,7 +8,6 @@ services:
   # Database used by the API
   db:
     profiles:
-      - ingestion_server
       - api
       - catalog_indexer_worker
     # Production runs RDS PostgreSQL 17 with automatic minor upgrades; use the
@@ -29,7 +27,6 @@ services:
     profiles:
       - catalog
       - catalog_dependencies
-      - ingestion_server
       - catalog_indexer_worker
       - api
     build:
@@ -92,7 +89,6 @@ services:
 
   es:
     profiles:
-      - ingestion_server
       - catalog_indexer_worker
       - api
     image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26

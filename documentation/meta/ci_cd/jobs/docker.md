@@ -7,12 +7,11 @@ speed up the workflow and avoid wasteful resource consumption, only a subset of
 all images are built by the workflow and a only subset of those images are
 published to GHCR. This job determines those images.
 
-| Change             | `upstream_db` | `catalog` | `ingestion_server` | `api` | `api_nginx` | `frontend` |
-| ------------------ | ------------- | --------- | ------------------ | ----- | ----------- | ---------- |
-| `catalog`          | 🛠️            | 🚀        |                    |       |             |            |
-| `ingestion_server` | 🛠️            |           | 🚀                 | 🛠️    |             |            |
-| `api`              | 🛠️            |           | 🛠️                 | 🚀    | 🚀          |            |
-| `frontend`         |               |           |                    |       |             | 🚀         |
+| Change     | `upstream_db` | `catalog` | `api` | `api_nginx` | `frontend` |
+| ---------- | ------------- | --------- | ----- | ----------- | ---------- |
+| `catalog`  | 🛠️            | 🚀        |       |             |            |
+| `api`      | 🛠️            |           | 🚀    | 🚀          |            |
+| `frontend` |               |           |       |             | 🚀         |
 
 🚀 denotes that the image is published to GHCR. 🛠️ denotes that the image is
 built but not published.
@@ -33,29 +32,17 @@ can be used to refer to the current matrix entry.
 interface Output {
   do_build: "true" | "false" // whether one or more images are to be built
   build_matrix: {
-    image: (
-      | "upstream_db"
-      | "catalog"
-      | "ingestion_server"
-      | "api"
-      | "api_nginx"
-      | "frontend"
-    )[] // the names of the image to be built
+    image: ("upstream_db" | "catalog" | "api" | "api_nginx" | "frontend")[] // the names of the image to be built
     include: (
       | { image: "upstream_db"; context: "docker/upstream_db"; target: "db" }
       | { image: "catalog"; context: "catalog"; target: "cat" }
-      | {
-          image: "ingestion_server"
-          context: "ingestion_server"
-          target: "ing"
-        }
       | { image: "api"; context: "api"; target: "api" }
       | { image: "api_nginx"; context: "api"; target: "nginx" }
     )[] // additional information about images to be built
   }
   do_publish: "true" | "false" // whether one or more images are to be published
   publish_matrix: {
-    image: ("catalog" | "ingestion_server" | "api" | "api_nginx" | "frontend")[] // the name of the image to be published
+    image: ("catalog" | "api" | "api_nginx" | "frontend")[] // the name of the image to be published
   }
 }
 ```
@@ -93,7 +80,6 @@ Images are only published if all the following conditions are met.
 - there is at least one image to publish as per the `do_publish` output of the
   [`determine-images`](#determine-images) job
 - all the primary tests ([`test-cat`](/meta/ci_cd/jobs/catalog.md#test-cat),
-  [`test-ing`](/meta/ci_cd/jobs/ingestion_server.md#test-ing),
   [`test-api`](/meta/ci_cd/jobs/api.md#test-api),
   [`nuxt-build`](/meta/ci_cd/jobs/frontend.md#nuxt-build)) succeeded, implying
   that their changes are valid, or were skipped, implying that they have no

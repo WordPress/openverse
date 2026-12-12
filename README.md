@@ -23,8 +23,6 @@ more. Openverse is live at [openverse.org](https://openverse.org).
 
 - [Catalog](catalog/) | The Apache Airflow-powered system for downloading and
   storing Openverse's metadata
-- [Ingestion server](ingestion_server/) | The mechanism for refreshing the data
-  from the catalog to the API
 - [API](api/) | The Django REST API for querying the database, used by the
   frontend
 - [Frontend](frontend/) | The public search engine at

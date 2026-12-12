@@ -56,10 +56,9 @@ up-extra *flags:
 
 # Wait for all profile services to be up
 wait-up: up
-    just ../ingestion_server/wait # API profile includes ingestion server
     just wait # API waits for ES in entrypoint
 
-# Load sample data into API via ingestion server
+# Load sample data into the API
 init: wait-up
     cd .. && ./load_sample_data.sh
 

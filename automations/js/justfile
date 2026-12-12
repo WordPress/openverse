@@ -35,6 +35,5 @@ _render slug name:
 
 render-release-drafter:
     just _render api API
-    just _render ingestion_server "Ingestion Server"
     just _render frontend Frontend
     just _render catalog Catalog

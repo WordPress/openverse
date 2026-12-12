@@ -23,11 +23,7 @@ ES_CONCURRENCY_TAGS = {
 # matches the tags the DAGs actually have.
 CONCURRENCY_TAG_DAG_IDS = {
     PRODUCTION_ES_CONCURRENCY_TAG: [
-        "audio_data_refresh",
-        "create_filtered_audio_index",
-        "create_filtered_image_index",
         "create_new_production_es_index",
-        "image_data_refresh",
         "point_production_es_alias",
         "production_audio_data_refresh",
         "production_image_data_refresh",

@@ -2,7 +2,10 @@ import pytest
 from airflow.sdk.exceptions import AirflowSkipException
 
 from common.constants import PRODUCTION, STAGING
-from elasticsearch_cluster.healthcheck_dag import compose_notification
+from elasticsearch_cluster.healthcheck_dag import (
+    compose_notification,
+    get_data_refresh_dag_ids,
+)
 
 
 _TEST_ENV = STAGING
@@ -132,3 +135,11 @@ def test_production_compose_notification_data_refresh_not_running():
 
     assert message_type == "notification"
     assert "Elasticsearch production cluster health is *yellow*." in message
+
+
+@pytest.mark.parametrize("env", [STAGING, PRODUCTION])
+def test_get_data_refresh_dag_ids(env):
+    assert sorted(get_data_refresh_dag_ids(env)) == [
+        f"{env}_audio_data_refresh",
+        f"{env}_image_data_refresh",
+    ]

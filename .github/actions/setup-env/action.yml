@@ -35,15 +35,7 @@ runs:
         # Ensure that it matches the `requires-python` field in various
         # `pyproject.toml` files.
         python-version: |
-          3.11
           3.12
-
-    - name: Setup global Python deps
-      if: inputs.setup_python == 'true'
-      shell: bash
-      run: |
-        pip install -U pip
-        pip install pipenv
 
     - name: Setup uv
       if: inputs.setup_python == 'true'

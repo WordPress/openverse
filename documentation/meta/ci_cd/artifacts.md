@@ -21,7 +21,6 @@ The following artifacts are Docker images:
 - `api_nginx`
 - `catalog`
 - `frontend`
-- `ingestion_server`
 - `openverse_db`
 
 All of these images are outputs of the
@@ -39,12 +38,6 @@ The following artifacts are logs for debugging.
   This log file contains all the logs from all the Docker services written in
   the course of the API tests. This artifact is created by the
   [`test-api`](/meta/ci_cd/jobs/api.md#test-api) job.
-
-- `ing_logs`
-
-  This log file contains all the logs from all the Docker services written in
-  the course of the ingestion server tests. This artifact is created by the
-  [`test-ing`](/meta/ci_cd/jobs/ingestion_server.md#test-ing) job.
 
 ## Documentation
 

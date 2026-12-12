@@ -144,7 +144,7 @@ while the `SELECT {columns} FROM {upstream_table}` query is being run.
 We also iterate through the copied data in batches and update the values in the
 new table based on several cleaning/filtering steps (all of which can be seen in
 the ingestion server's
-[cleanup definitions](https://github.com/WordPress/openverse/tree/main/ingestion_server/ingestion_server/cleanup.py)).
+[cleanup definitions](https://github.com/WordPress/openverse/blob/4088559a0a0f0b1e98c22133dcda785922f9e609/ingestion_server/ingestion_server/cleanup.py)).
 At present, these operations include:
 
 - Ensuring URLs have a scheme
@@ -169,12 +169,12 @@ the catalog database, many of which are for query optimization. These include
 
 An additional filtering step happens when the records are indexed from the API
 database into Elasticsearch. In addition to the filtering of
-[sensitive terms using two separate indices](/catalog/reference/DAGs.md#create_filtered_media_type_index)
+[sensitive terms using two separate indices](/catalog/reference/DAGs.md#environment_media_type_data_refresh)
 and
 [deleted media](https://github.com/WordPress/openverse/blob/b1a1f6eb711a3d6999b2d2bbe4b8cc1d1435c3fa/ingestion_server/ingestion_server/indexer.py#L121),
 there are also transformations that occur when constructing the ES documents.
 The
-[exhaustive list can be seen in the `elasticsearch_models` module](https://github.com/WordPress/openverse/tree/main/ingestion_server/ingestion_server/elasticsearch_models.py),
+[exhaustive list can be seen in the `elasticsearch_models` module](https://github.com/WordPress/openverse/tree/main/indexer_worker/indexer_worker/elasticsearch_models.py),
 which includes:
 
 #### Common

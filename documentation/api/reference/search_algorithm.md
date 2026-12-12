@@ -23,7 +23,7 @@ about Elasticsearch, full text-search, and Openverse's index configuration:
 - [Elasticsearch 7.12 documentation](https://www.elastic.co/guide/en/elasticsearch/reference/7.12/index.html)
 - [Full-text search (Wikipedia)](https://en.wikipedia.org/wiki/Full-text_search)
 - [Stemming (Wikipedia)](https://en.wikipedia.org/wiki/Stemming)
-- [`es_mapping.py` (index configuration)](https://github.com/WordPress/openverse/blob/main/ingestion_server/ingestion_server/es_mapping.py)
+- [`es_mapping.py` (index configuration)](https://github.com/WordPress/openverse/blob/main/catalog/dags/data_refresh/es_mapping.py)
 
 ## Terms
 

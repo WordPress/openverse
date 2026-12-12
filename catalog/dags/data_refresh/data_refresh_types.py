@@ -99,7 +99,6 @@ class DataRefreshConfig:
     """
 
     dag_id: str = field(init=False)
-    filtered_index_dag_id: str = field(init=False)
     media_type: str
     table_mapping: TableMapping
     additional_table_mappings: list[TableMapping] | None = None
@@ -120,7 +119,6 @@ class DataRefreshConfig:
 
     def __post_init__(self):
         self.dag_id = f"{self.media_type}_data_refresh"
-        self.filtered_index_dag_id = f"create_filtered_{self.media_type}_index"
 
     @property
     def table_mappings(self) -> list[TableMapping]:
