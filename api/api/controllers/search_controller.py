@@ -8,8 +8,9 @@ from django.conf import settings
 from django.core.cache import cache
 
 import structlog
+from asgiref.sync import sync_to_async
 from decouple import config
-from elasticsearch.dsl import Q, Search
+from elasticsearch.dsl import AsyncSearch, Q
 from elasticsearch.dsl.query import EMPTY_QUERY
 from elasticsearch.dsl.response import Hit, Response
 from elasticsearch.exceptions import NotFoundError
@@ -26,6 +27,7 @@ from api.controllers.elasticsearch.helpers import (
     get_raw_es_response,
 )
 from api.utils import tallies
+from api.utils.async_es import get_async_es
 from api.utils.check_dead_links import check_dead_links
 from api.utils.dead_link_mask import get_query_hash
 from api.utils.exceptions import IncompleteSourceCounts
@@ -65,7 +67,7 @@ def _quote_escape(query_string):
         return query_string
 
 
-def _post_process_results(
+async def _post_process_results(
     s, start, end, page_size, search_results, filter_dead, nesting=0
 ) -> list[Hit] | None:
     """
@@ -100,7 +102,7 @@ def _post_process_results(
 
     if filter_dead:
         query_hash = get_query_hash(s)
-        check_dead_links(query_hash, start, results)
+        await check_dead_links(query_hash, start, results)
 
         if len(results) == 0:
             # first page is all dead links
@@ -151,9 +153,9 @@ def _post_process_results(
             # Slicing a sliced ``Search`` slices within the previous window,
             # so set the window directly to let it grow.
             s = s.extra(from_=start, size=end - start)
-            search_response = get_es_response(s, es_query="postprocess_search")
+            search_response = await get_es_response(s, es_query="postprocess_search")
 
-            return _post_process_results(
+            return await _post_process_results(
                 s, start, end, page_size, search_response, filter_dead, nesting + 1
             )
 
@@ -399,7 +401,7 @@ query_builders = {
 }
 
 
-def query_media(
+async def query_media(
     search_params: MediaSearchRequestSerializer,
     origin_index: OriginIndex,
     exact_index: bool,
@@ -435,9 +437,10 @@ def query_media(
         "collection" if search_params.validated_data.get("collection") else "search"
     )
 
-    query = query_builders[strategy](search_params)
+    # The query builders read the excluded sources from Redis or the database.
+    query = await sync_to_async(query_builders[strategy])(search_params)
 
-    s = Search(index=index).query(query)
+    s = AsyncSearch(index=index, using=get_async_es()).query(query)
 
     if strategy == "search":
         # Use highlighting to determine which fields contribute to the selection of
@@ -458,12 +461,12 @@ def query_media(
         s = s.sort({"created_on": {"order": sort_dir}})
 
     # Execute paginated search and tally results
-    page_count, result_count, results = execute_search(
+    page_count, result_count, results = await execute_search(
         s, page, page_size, filter_dead, index, es_query=strategy
     )
 
     result_ids = [result.identifier for result in results]
-    search_context = SearchContext.build(result_ids, origin_index)
+    search_context = await SearchContext.build(result_ids, origin_index)
 
     return results, page_count, result_count, search_context.asdict()
 
@@ -504,8 +507,8 @@ def tally_results(
         tallies.count_provider_occurrences(results_to_tally, index)
 
 
-def execute_search(
-    s: Search,
+async def execute_search(
+    s: AsyncSearch,
     page: int,
     page_size: int,
     filter_dead: bool,
@@ -516,19 +519,22 @@ def execute_search(
     Execute search for the given query slice, post-processes the results,
     and returns the results and result and page counts.
     """
-    start, end = get_query_slice(s, page_size, page, filter_dead)
+    # The dead link mask that the slice is based on is in Redis.
+    start, end = await sync_to_async(get_query_slice)(s, page_size, page, filter_dead)
     s = s[start:end]
 
-    search_response = get_es_response(s, es_query=es_query)
+    search_response = await get_es_response(s, es_query=es_query)
 
     results: list[Hit] = (
-        _post_process_results(s, start, end, page_size, search_response, filter_dead)
+        await _post_process_results(
+            s, start, end, page_size, search_response, filter_dead
+        )
         or []
     )
     result_count, page_count = _get_result_and_page_count(
         search_response, results, page_size, page
     )
-    tally_results(index, results, page, page_size)
+    await sync_to_async(tally_results)(index, results, page, page_size)
     return page_count, result_count, results
 
 
@@ -547,7 +553,13 @@ def _cache_set(key: str, value, timeout: int | None, description: str):
         logger.warning(f"Redis connect failed, cannot cache {description}.")
 
 
-def get_sources(index):
+def _cache_sources(source_cache_name: str, complete_cache_name: str, sources: dict):
+    _cache_set(source_cache_name, sources, SOURCE_CACHE_TIMEOUT, "sources")
+    # Kept with no expiry, to answer while the shards keep failing.
+    _cache_set(complete_cache_name, sources, None, "complete sources")
+
+
+async def get_sources(index):
     """
     Given an index, find all available data sources and return their counts.
 
@@ -561,7 +573,7 @@ def get_sources(index):
     """
     source_cache_name = "sources-" + index
     complete_cache_name = f"{source_cache_name}-last-complete"
-    sources = _cache_get(source_cache_name, "sources")
+    sources = await sync_to_async(_cache_get)(source_cache_name, "sources")
 
     if not sources:
         # Don't increase `size` without reading this issue first:
@@ -580,7 +592,7 @@ def get_sources(index):
             },
         }
         try:
-            results = get_raw_es_response(
+            results = await get_raw_es_response(
                 index=index,
                 body=body,
                 request_cache=True,
@@ -604,7 +616,9 @@ def get_sources(index):
                 index=index,
                 shards=shards,
             )
-            sources = _cache_get(complete_cache_name, "complete sources")
+            sources = await sync_to_async(_cache_get)(
+                complete_cache_name, "complete sources"
+            )
             if not sources:
                 raise IncompleteSourceCounts(
                     f"{failed_shards} shards of `{index}` failed to count the sources."
@@ -612,9 +626,9 @@ def get_sources(index):
         else:
             buckets = results["aggregations"]["unique_sources"]["buckets"]
             sources = {bucket["key"]: bucket["doc_count"] for bucket in buckets}
-            _cache_set(source_cache_name, sources, SOURCE_CACHE_TIMEOUT, "sources")
-            # Kept with no expiry, to answer while the shards keep failing.
-            _cache_set(complete_cache_name, sources, None, "complete sources")
+            await sync_to_async(_cache_sources)(
+                source_cache_name, complete_cache_name, sources
+            )
 
     sources = {source: int(count) for source, count in sources.items()}
     return sources

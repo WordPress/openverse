@@ -4,6 +4,7 @@ from typing import Any
 import aiohttp
 import pook
 import pytest
+from asgiref.sync import async_to_sync
 from elasticsearch.dsl.response import Hit
 from structlog.testing import capture_logs
 
@@ -34,7 +35,7 @@ def test_sends_user_agent():
         .mock
     )
 
-    check_dead_links(query_hash, start_slice, results)
+    async_to_sync(check_dead_links)(query_hash, start_slice, results)
 
     assert head_mock.calls == len(results)
     requested_urls = [req.rawurl for req in head_mock.matches]
@@ -52,7 +53,7 @@ def test_handles_timeout(monkeypatch):
 
     monkeypatch.setattr(aiohttp.ClientSession, "_request", raise_timeout_error)
     with capture_logs() as logs:
-        check_dead_links(query_hash, start_slice, results)
+        async_to_sync(check_dead_links)(query_hash, start_slice, results)
 
     # `check_dead_links` directly modifies the results list
     # if the results are timing out then they're considered dead and discarded
@@ -74,7 +75,7 @@ def test_handles_error(monkeypatch):
 
     monkeypatch.setattr(aiohttp.ClientSession, "_request", raise_nontimeout_error)
     with capture_logs() as logs:
-        check_dead_links(query_hash, start_slice, results)
+        async_to_sync(check_dead_links)(query_hash, start_slice, results)
 
     # `check_dead_links` directly modifies the results list
     # if the results are erroring out then they're considered dead and discarded
@@ -104,7 +105,7 @@ def test_403_considered_dead(provider):
         .mock
     )
 
-    check_dead_links(query_hash, start_slice, results)
+    async_to_sync(check_dead_links)(query_hash, start_slice, results)
 
     assert head_mock.calls == len_results
 
@@ -132,7 +133,7 @@ def test_mset_and_expire_for_responses(is_cache_reachable, cache_name, request):
     )
 
     with capture_logs() as cap_logs:
-        check_dead_links(query_hash, start_slice, results)
+        async_to_sync(check_dead_links)(query_hash, start_slice, results)
 
     if is_cache_reachable:
         for result in results:
@@ -162,7 +163,7 @@ def test_unknown_status_log_names_the_checked_url():
     pook.head(blocked_url).reply(429)
 
     with capture_logs() as cap_logs:
-        check_dead_links(query_hash, 0, results)
+        async_to_sync(check_dead_links)(query_hash, 0, results)
 
     # A 429 is not a dead link, so both results are kept
     assert len(results) == 2
@@ -185,7 +186,7 @@ def test_dead_link_logs_name_the_index(index):
     pook.head(dead.url).reply(404)
 
     with capture_logs() as cap_logs:
-        check_dead_links(query_hash, 0, results)
+        async_to_sync(check_dead_links)(query_hash, 0, results)
 
     assert results == [blocked]
     events = {log["log_level"]: log["event"] for log in cap_logs}

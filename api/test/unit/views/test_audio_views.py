@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_django.asserts
@@ -26,11 +26,11 @@ def test_peaks_param_determines_addons(api_client, peaks, query_count):
     with (
         patch(
             "api.views.media_views.search_controller",
-            query_media=MagicMock(return_value=controller_ret),
+            query_media=AsyncMock(return_value=controller_ret),
         ),
         patch(
             "api.serializers.media_serializers.search_controller",
-            get_sources=MagicMock(return_value={}),
+            get_sources=AsyncMock(return_value={}),
         ),
         pytest_django.asserts.assertNumQueries(query_count),
     ):

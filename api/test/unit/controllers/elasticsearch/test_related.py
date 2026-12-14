@@ -2,6 +2,7 @@ from unittest import mock
 
 import pook
 import pytest
+from asgiref.sync import async_to_sync
 
 from api.controllers.elasticsearch import related
 from api.controllers.search_controller import (
@@ -105,7 +106,7 @@ def test_related_media(
         .mock
     )
 
-    results = related.related_media(
+    results = async_to_sync(related.related_media)(
         uuid=image.identifier,
         index=image_media_type_config.origin_index,
         filter_dead=True,

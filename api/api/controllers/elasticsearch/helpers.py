@@ -10,8 +10,9 @@ from django.conf import settings
 
 import structlog
 from elasticsearch import BadRequestError, NotFoundError
-from elasticsearch.dsl import Search
+from elasticsearch.dsl import AsyncSearch
 
+from api.utils.async_es import get_async_es
 from api.utils.dead_link_mask import get_query_hash, get_query_mask
 
 
@@ -20,11 +21,11 @@ logger = structlog.get_logger(__name__)
 
 def log_timing_info(func):
     @functools.wraps(func)
-    def wrapper(*args, es_query, **kwargs):
+    async def wrapper(*args, es_query, **kwargs):
         start_time = time.time()
 
         # Call the original function
-        result = func(*args, **kwargs)
+        result = await func(*args, **kwargs)
 
         response_time_in_ms = int((time.time() - start_time) * 1000)
         if hasattr(result, "took"):
@@ -45,12 +46,12 @@ def log_timing_info(func):
 
 
 @log_timing_info
-def get_es_response(s, *args, **kwargs):
+async def get_es_response(s: AsyncSearch, *args, **kwargs):
     if settings.VERBOSE_ES_RESPONSE:
         logger.info(pprint.pprint(s.to_dict()))
 
     try:
-        search_response = s.execute()
+        search_response = await s.execute()
 
         if settings.VERBOSE_ES_RESPONSE:
             logger.info(pprint.pprint(search_response.to_dict()))
@@ -61,8 +62,8 @@ def get_es_response(s, *args, **kwargs):
 
 
 @log_timing_info
-def get_raw_es_response(index, body, *args, **kwargs):
-    return settings.ES.search(index=index, body=body, *args, **kwargs)
+async def get_raw_es_response(index, body, *args, **kwargs):
+    return await get_async_es().search(index=index, body=body, *args, **kwargs)
 
 
 ELASTICSEARCH_MAX_RESULT_WINDOW = 10000
@@ -87,7 +88,7 @@ def _unmasked_query_end(page_size, page):
 
 
 def _paginate_with_dead_link_mask(
-    s: Search, page_size: int, page: int
+    s: AsyncSearch, page_size: int, page: int
 ) -> tuple[int, int]:
     """
     Return the start and end of the results slice, given the query, page and page size.
@@ -152,7 +153,7 @@ def _paginate_with_dead_link_mask(
 
 
 def get_query_slice(
-    s: Search, page_size: int, page: int, filter_dead: bool | None = False
+    s: AsyncSearch, page_size: int, page: int, filter_dead: bool | None = False
 ) -> tuple[int, int]:
     """Select the start and end of the search results for this query."""
 
