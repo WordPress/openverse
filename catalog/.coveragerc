@@ -1,0 +1,11 @@
+# Configuration for pytest-cov, used when the tests run with `--cov`.
+# See https://coverage.readthedocs.io/en/latest/config.html
+[run]
+source = dags
+# The catalog directory is mounted into the test container, and the
+# `airflow` user that runs the tests cannot always write to it. Keep the
+# coverage data in /tmp so that the xdist workers can save their results.
+data_file = /tmp/.coverage
+
+[report]
+skip_empty = true
