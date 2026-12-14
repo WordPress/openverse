@@ -52,6 +52,20 @@ class AudioViewSet(MediaViewSet):
     def include_addons(self, serializer):
         return serializer.validated_data.get("peaks")
 
+    async def list(self, request, *args, **kwargs):
+        return await super().list(request, *args, **kwargs)
+
+    async def retrieve(self, request, *args, **kwargs):
+        return await super().retrieve(request, *args, **kwargs)
+
+    @MediaViewSet.stats_action
+    async def stats(self, request, *args, **kwargs):
+        return await super().stats(request, *args, **kwargs)
+
+    @MediaViewSet.related_action
+    async def related(self, request, identifier=None, *args, **kwargs):
+        return await super().related(request, identifier, *args, **kwargs)
+
     # Extra actions
 
     async def get_image_proxy_media_info(self) -> image_proxy.MediaInfo:

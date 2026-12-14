@@ -1,6 +1,6 @@
 from collections import namedtuple
 from math import floor
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -11,6 +11,7 @@ from rest_framework.exceptions import NotAuthenticated, ValidationError
 from rest_framework.request import Request
 
 from adrf.serializers import Serializer
+from asgiref.sync import async_to_sync
 from drf_spectacular.utils import extend_schema_serializer
 from elasticsearch.dsl.response import Hit
 from openverse_attribution.license import License
@@ -33,6 +34,7 @@ from api.serializers.docs import (
     UNSTABLE_WARNING,
 )
 from api.serializers.fields import SchemableHyperlinkedIdentityField
+from api.utils.async_es import get_async_es
 from api.utils.help_text import make_comma_separated_help_text
 from api.utils.url import add_protocol
 
@@ -333,8 +335,38 @@ class MediaSearchRequestSerializer(PaginatedRequestSerializer):
         warnings: list[dict]
         media_type: MediaType
         request: Request
+        sources: NotRequired[dict[str, int]]
+        index_exists: NotRequired[bool]
 
     context: Context
+
+    @staticmethod
+    async def aget_lookup_context(
+        query_params, media_type: MediaType, request: Request
+    ) -> dict:
+        """
+        Look up the data that the validators need from Redis and Elasticsearch.
+
+        Validation is synchronous, so async views await these lookups first and
+        pass the results to the serializer in its context. Without them in the
+        context, the validators look the data up themselves, which only works
+        outside the event loop.
+
+        :param query_params: the query parameters to validate
+        :param media_type: the media type of the request
+        :param request: the request
+        :return: the context entries for the parameters that need a lookup
+        """
+
+        context = {}
+        if "source" in query_params or "excluded_source" in query_params:
+            context["sources"] = await search_controller.get_sources(media_type)
+        index = query_params.get("internal__index")
+        if index and getattr(request, "auth", None) is not None:
+            context["index_exists"] = bool(
+                await get_async_es().indices.exists(index=index)
+            )
+        return context
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -427,7 +459,9 @@ class MediaSearchRequestSerializer(PaginatedRequestSerializer):
         This function validates the source and excluded_source fields, but `excluded_source`
         is ignored for collection requests.
         """
-        allowed_sources = list(search_controller.get_sources(self.media_type).keys())
+        if (sources := self.context.get("sources")) is None:
+            sources = async_to_sync(search_controller.get_sources)(self.media_type)
+        allowed_sources = list(sources.keys())
         sources_list = ", ".join([f"'{s}'" for s in allowed_sources])
         collection = self.initial_data.get(COLLECTION)
 
@@ -524,7 +558,9 @@ class MediaSearchRequestSerializer(PaginatedRequestSerializer):
 
         if self.is_request_anonymous():
             return None
-        if not settings.ES.indices.exists(value):  # ``exists`` includes aliases.
+        if (index_exists := self.context.get("index_exists")) is None:
+            index_exists = settings.ES.indices.exists(value)
+        if not index_exists:  # ``exists`` includes aliases.
             raise serializers.ValidationError(f"Invalid index name `{value}`.")
 
         if not value.startswith(self.media_type):
