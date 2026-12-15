@@ -82,6 +82,34 @@ test.describe("all results grid analytics test", () => {
     expectEventPayloadToMatch(selectSearchResultEvent, expectedPayload)
   })
 
+  for (const mediaType of [AUDIO, IMAGE] as const) {
+    for (const button of ["middle", "right"] as const) {
+      test(`does not send SELECT_SEARCH_RESULT event on ${button} click on an ${mediaType} result`, async ({
+        context,
+        page,
+      }) => {
+        const analyticsEvents = collectAnalyticsEvents(context)
+
+        const firstResult = await getFirstResult(page, mediaType)
+        await firstResult.click({ button, position: { x: 32, y: 32 } })
+
+        // Open the result with a left click, which sends the event. If the
+        // first click had also sent one, it would have been captured first.
+        await openFirstResult(page, mediaType)
+        await expect
+          .poll(() =>
+            analyticsEvents.some((event) => event.n === "SELECT_SEARCH_RESULT")
+          )
+          .toBe(true)
+
+        const selectSearchResultEvents = analyticsEvents.filter(
+          (event) => event.n === "SELECT_SEARCH_RESULT"
+        )
+        expect(selectSearchResultEvents).toHaveLength(1)
+      })
+    }
+  }
+
   test("sends AUDIO_INTERACTION event when audio is interacted", async ({
     page,
   }) => {
