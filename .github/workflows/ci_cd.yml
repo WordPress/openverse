@@ -928,11 +928,12 @@ jobs:
         id: check_snapshots_changed
         if: failure() || success()
         run: |
-          diff_names="$(git diff --binary --name-only)"
+          git add -A
+          diff_names="$(git diff --staged --binary --name-only)"
           if [ -n "$diff_names" ]; then
-            git add . && git diff --staged --binary > /tmp/snapshot_diff.patch
+            git diff --staged --binary > /tmp/snapshot_diff.patch
             echo "snapshots_changed=true" | tee "$GITHUB_OUTPUT"
-            printf "The following snapshots were updated:\n"
+            printf "The following snapshots were updated or added:\n"
             while IFS= read -r filename; do
               printf "\t- %s\n" "$filename"
             done <<< "$diff_names"
