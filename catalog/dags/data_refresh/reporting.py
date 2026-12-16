@@ -31,9 +31,10 @@ def report_record_difference(
         percent_diff = float("inf")
     breakdown_diff = {k: after.get(k, 0) - before.get(k, 0) for k in all_keys}
     if breakdown_diff:
-        breakdown_message = "\n".join(
-            f"`{k}`:{v:+,}" for k, v in breakdown_diff.items()
-        )
+        breakdown_lines = [f"`{k}`:{v:+,}" for k, v in breakdown_diff.items() if v != 0]
+        if len(breakdown_lines) < len(breakdown_diff):
+            breakdown_lines.append("_Sources not listed had no change in count_")
+        breakdown_message = "\n".join(breakdown_lines)
     else:
         breakdown_message = "Both indices missing? No breakdown to show"
 
