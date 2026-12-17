@@ -33,7 +33,8 @@ THROTTLE_OV_REFERRER_THUMBS = config(
 
 # Clients in these networks send each request from a different address, so the
 # limits per IP address don't hold them back. All anonymous searches from one
-# network share a single limit instead.
+# network share a single limit instead, which leaves only enough for testing.
+# Searches from the WordPress block editor are exempt.
 # 2606:54c1::/32 is a Cloudflare range with the shared exit addresses of many
 # unrelated scripts.
 THROTTLE_SHARED_NETWORKS = config(
@@ -41,7 +42,7 @@ THROTTLE_SHARED_NETWORKS = config(
     default="2606:54c1::/32",
     cast=Csv(cast=ip_network, post_process=tuple),
 )
-THROTTLE_ANON_SHARED_NETWORK = config("THROTTLE_ANON_SHARED_NETWORK", default="60/min")
+THROTTLE_ANON_SHARED_NETWORK = config("THROTTLE_ANON_SHARED_NETWORK", default="1/min")
 
 DEFAULT_THROTTLE_RATES = {
     "anon_burst": THROTTLE_ANON_BURST,

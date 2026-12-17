@@ -7,8 +7,34 @@ from rest_framework.throttling import SimpleRateThrottle as BaseSimpleRateThrott
 import structlog
 from redis.exceptions import ConnectionError
 
+from api.constants.media_types import IMAGE_TYPE
+
 
 logger = structlog.get_logger(__name__)
+
+# The block editor calls the API without a token, always with these filters:
+# https://github.com/WordPress/gutenberg/blob/trunk/packages/editor/src/components/media-categories/index.ts
+BLOCK_EDITOR_FILTERS = {
+    "mature": "false",
+    "excluded_source": "flickr,inaturalist,wikimedia",
+    "license": "pdm,cc0",
+}
+BLOCK_EDITOR_PARAMS = {*BLOCK_EDITOR_FILTERS, "q", "page_size"}
+
+
+def is_block_editor_search(request, view):
+    """
+    Check whether an image search has the parameters that the block editor sends.
+
+    Any client can copy them, so this must not lift the limits per IP address.
+    """
+
+    params = request.query_params
+    return (
+        getattr(view, "media_type", None) == IMAGE_TYPE
+        and params.keys() <= BLOCK_EDITOR_PARAMS
+        and all(params.get(key) == val for key, val in BLOCK_EDITOR_FILTERS.items())
+    )
 
 
 class SimpleRateThrottle(BaseSimpleRateThrottle, metaclass=abc.ABCMeta):
@@ -106,7 +132,8 @@ class SharedNetworkSearchRateThrottle(SimpleRateThrottle):
     Limits all anonymous searches from one of ``THROTTLE_SHARED_NETWORKS`` together.
 
     The network of the request's IP address will be used as the unique cache key.
-    This ignores the ``Referrer`` header, which any client can set.
+    This ignores the ``Referrer`` header, which any client can set. Searches from
+    the WordPress block editor are exempt.
     """
 
     scope = "anon_shared_network"
@@ -115,6 +142,9 @@ class SharedNetworkSearchRateThrottle(SimpleRateThrottle):
         # adrf's viewsets don't set ``action``
         action = getattr(view, "action_map", {}).get(request.method.lower())
         if action != "list" or self.has_valid_token(request):
+            return None
+
+        if is_block_editor_search(request, view):
             return None
 
         try:
