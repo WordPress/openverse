@@ -479,7 +479,7 @@ def test_search_tallies_pages_less_than_5(
     settings,
 ):
     media_with_hits = media_type_config.model_factory.create_batch(
-        size=page_size, with_hit=True
+        size=page_size, with_hit=True, skip_es=True
     )
     mock_post_process_results.return_value = [hit for _, hit in media_with_hits]
 

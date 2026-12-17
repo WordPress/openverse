@@ -39,7 +39,7 @@ def assert_all_audio_have_waveforms():
 
 
 def test_creates_waveforms_for_audio():
-    AudioFactory.create_batch(153)
+    AudioFactory.create_batch(153, skip_es=True)
 
     assert AudioAddOn.objects.count() == 0
 
@@ -75,7 +75,7 @@ def test_paginates_audio_waveforms_to_generate(
 
     audio_count = 53  # 6 pages
     pages = 6
-    AudioFactory.create_batch(audio_count)
+    AudioFactory.create_batch(audio_count, skip_es=True)
 
     test_audio = AudioFactory.create()
     with CaptureQueriesContext(connections["default"]) as capture:
@@ -128,7 +128,7 @@ def test_logs_and_continues_if_waveform_generation_fails(
         for i in range(audio_count)
     ]
     mock_generate_peaks.side_effect = return_values
-    AudioFactory.create_batch(audio_count)
+    AudioFactory.create_batch(audio_count, skip_es=True)
 
     out = StringIO()
     err = StringIO()
@@ -161,7 +161,7 @@ def test_keyboard_interrupt_should_halt_processing(mock_generate_peaks):
     ]
 
     mock_generate_peaks.side_effect = return_values
-    AudioFactory.create_batch(audio_count)
+    AudioFactory.create_batch(audio_count, skip_es=True)
 
     out = StringIO()
     err = StringIO()
