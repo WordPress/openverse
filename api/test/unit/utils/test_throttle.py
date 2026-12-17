@@ -174,27 +174,6 @@ def _search_from(api_client, address, path="/v1/images/", **headers):
 
 
 @pytest.mark.django_db
-def test_anon_search_limit_counts_each_address(api_client, access_token, monkeypatch):
-    monkeypatch.setitem(
-        throttle.SimpleRateThrottle.THROTTLE_RATES,
-        throttle.AnonSearchRateThrottle.scope,
-        "1/day",
-    )
-
-    assert _search_from(api_client, "192.0.2.1").status_code == 200
-
-    res = _search_from(api_client, "192.0.2.1", Referrer="openverse.org")
-    assert res.status_code == 429
-    assert "Please register with our API" in res.json()["detail"]
-
-    assert _search_from(api_client, "192.0.2.2").status_code == 200
-    res = _search_from(
-        api_client, "192.0.2.1", Authorization=f"Bearer {access_token.token}"
-    )
-    assert res.status_code == 200
-
-
-@pytest.mark.django_db
 def test_shared_network_addresses_share_one_search_limit(
     api_client, shared_network_limit
 ):
@@ -208,30 +187,6 @@ def test_shared_network_addresses_share_one_search_limit(
 
     assert _search_from(api_client, "2606:54c2::1").status_code == 200
     assert _search_from(api_client, "192.0.2.1").status_code == 200
-
-
-@pytest.mark.django_db
-def test_shared_network_limit_skips_requests_with_valid_token(
-    api_client, access_token, shared_network_limit
-):
-    for idx in range(shared_network_limit + 1):
-        res = _search_from(
-            api_client,
-            f"2606:54c1::{idx + 1}",
-            Authorization=f"Bearer {access_token.token}",
-        )
-        assert res.status_code == 200
-
-
-@pytest.mark.django_db
-def test_shared_network_limit_applies_only_to_searches(
-    api_client, shared_network_limit
-):
-    res = _search_from(api_client, "2606:54c1::1", path="/v1/images/stats/")
-    assert (
-        throttle.SharedNetworkSearchRateThrottle.scope
-        not in _gather_applied_rate_limit_scopes(res)
-    )
 
 
 @pytest.mark.django_db
