@@ -122,16 +122,26 @@ if "frontend" in changes:
     publish_matrix["image"] |= {"frontend", "frontend_nginx"}
 
 
-build_matrix["include"] = [includes[item].asdict for item in build_matrix["image"]]
+# No tests use the frontend images, so a separate job builds them.
+frontend_images = {"frontend", "frontend_nginx"}
+build_frontend_matrix = {"image": build_matrix["image"] & frontend_images}
+build_matrix["image"] -= frontend_images
+
+for matrix in (build_matrix, build_frontend_matrix):
+    matrix["include"] = [includes[item].asdict for item in matrix["image"]]
 
 do_build = "true" if len(build_matrix["image"]) else "false"
+do_build_frontend = "true" if len(build_frontend_matrix["image"]) else "false"
 do_publish = "true" if len(publish_matrix["image"]) else "false"
 build_matrix = json.dumps(build_matrix, default=ser_set)
+build_frontend_matrix = json.dumps(build_frontend_matrix, default=ser_set)
 publish_matrix = json.dumps(publish_matrix, default=ser_set)
 
 lines = [
     f"do_build={do_build}",
     f"build_matrix={build_matrix}",
+    f"do_build_frontend={do_build_frontend}",
+    f"build_frontend_matrix={build_frontend_matrix}",
     f"do_publish={do_publish}",
     f"publish_matrix={publish_matrix}",
 ]
