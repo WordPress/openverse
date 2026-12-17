@@ -24,14 +24,17 @@ BLOCK_EDITOR_PARAMS = {*BLOCK_EDITOR_FILTERS, "q", "page_size"}
 
 def is_block_editor_search(request, view):
     """
-    Check whether an image search has the parameters that the block editor sends.
+    Check whether an image search looks like one from the block editor.
 
-    Any client can copy them, so this must not lift the limits per IP address.
+    Browsers add the ``Origin`` header to the editor's requests, and scripts don't
+    unless they set it. Any client can copy the header and the parameters, so this
+    must not lift the limits per IP address.
     """
 
     params = request.query_params
     return (
         getattr(view, "media_type", None) == IMAGE_TYPE
+        and "Origin" in request.headers
         and params.keys() <= BLOCK_EDITOR_PARAMS
         and all(params.get(key) == val for key, val in BLOCK_EDITOR_FILTERS.items())
     )
