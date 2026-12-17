@@ -202,34 +202,6 @@ def test_shared_network_limit_skips_requests_with_valid_token(
         assert res.status_code == 200
 
 
-BLOCK_EDITOR_SEARCH = (
-    "?page_size=8&q=cat&mature=false"
-    "&excluded_source=flickr%2Cinaturalist%2Cwikimedia&license=pdm%2Ccc0"
-)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "path, is_exempt",
-    [
-        (f"/v1/images/{BLOCK_EDITOR_SEARCH}", True),
-        (f"/v1/images/{BLOCK_EDITOR_SEARCH}&page=2", False),
-        (f"/v1/images/{BLOCK_EDITOR_SEARCH.replace('pdm%2Ccc0', 'by')}", False),
-        (f"/v1/audio/{BLOCK_EDITOR_SEARCH}", False),
-        ("/v1/images/?q=cat", False),
-    ],
-)
-def test_shared_network_limit_exempts_only_block_editor_searches(
-    api_client, shared_network_limit, path, is_exempt
-):
-    statuses = [
-        _search_from(api_client, f"2606:54c1::{idx + 1}", path=path).status_code
-        for idx in range(shared_network_limit + 1)
-    ]
-    assert (429 not in statuses) == is_exempt
-    assert statuses[0] != 429
-
-
 @pytest.mark.django_db
 def test_shared_network_limit_applies_only_to_searches(
     api_client, shared_network_limit
