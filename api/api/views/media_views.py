@@ -1,7 +1,7 @@
 from django.conf import settings
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, Throttled
 from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
@@ -77,6 +77,16 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
             source__in=ContentSource.objects.filter(filter_content=True).values_list(
                 "source_identifier"
             )
+        )
+
+    def throttled(self, request, wait):
+        if request.auth:
+            super().throttled(request, wait)
+
+        raise Throttled(
+            wait,
+            "Request was throttled. Please register with our API and respect the rate "
+            f"limits. See {settings.CANONICAL_ORIGIN}/v1/#tag/auth for how to register.",
         )
 
     def get_serializer_context(self):
