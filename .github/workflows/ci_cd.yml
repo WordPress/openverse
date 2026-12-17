@@ -494,9 +494,6 @@ jobs:
             OV_UV_VERSION=${{ steps.prepare-build-args.outputs.ov_uv_version }}
             UV_SYNC_ARGS=
 
-      - name: Start Catalog
-        run: just catalog/up
-
       - name: Start API, ingest and index test data
         run: just api/init
 
