@@ -934,15 +934,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Copy pnpm-lock.yaml
+        run: cp pnpm-lock.yaml frontend/
+
+      # Runs in the background while the dependencies are installed. If it fails
+      # or isn't done in time, the test script builds what's missing.
+      - name: Start building the Playwright container
+        working-directory: frontend
+        run: |
+          PLAYWRIGHT_VERSION="$(jq -r '.devDependencies["@playwright/test"]' package.json)"
+          export PLAYWRIGHT_VERSION
+          nohup docker compose -f docker-compose.playwright.yml build &> /tmp/playwright-build.log &
+
       - name: Setup CI env
         uses: ./.github/actions/setup-env
         with:
           setup_python: false
           install_recipe: node-install
           locales: "test"
-
-      - name: Copy pnpm-lock.yaml
-        run: cp pnpm-lock.yaml frontend/
 
       - name: Run Playwright tests
         run: just frontend/run ${{ matrix.script }} --workers=2
