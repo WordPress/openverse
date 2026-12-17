@@ -101,6 +101,7 @@ if "ingestion_server" in changes:
     build_matrix["image"] |= {
         "upstream_db",
         "ingestion_server",
+        "catalog_indexer_worker",
         "api",
         "catalog",
     }
@@ -112,6 +113,7 @@ if "api" in changes:
     build_matrix["image"] |= {
         "upstream_db",
         "ingestion_server",
+        "catalog_indexer_worker",
         "api",
         "api_nginx",
         "catalog",

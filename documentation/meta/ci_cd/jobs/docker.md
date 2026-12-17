@@ -7,12 +7,12 @@ speed up the workflow and avoid wasteful resource consumption, only a subset of
 all images are built by the workflow and a only subset of those images are
 published to GHCR. This job determines those images.
 
-| Change             | `upstream_db` | `catalog` | `ingestion_server` | `api` | `api_nginx` | `frontend` |
-| ------------------ | ------------- | --------- | ------------------ | ----- | ----------- | ---------- |
-| `catalog`          | 🛠️            | 🚀        |                    |       |             |            |
-| `ingestion_server` | 🛠️            |           | 🚀                 | 🛠️    |             |            |
-| `api`              | 🛠️            |           | 🛠️                 | 🚀    | 🚀          |            |
-| `frontend`         |               |           |                    |       |             | 🚀         |
+| Change             | `upstream_db` | `catalog` | `ingestion_server` | `catalog_indexer_worker` | `api` | `api_nginx` | `frontend` |
+| ------------------ | ------------- | --------- | ------------------ | ------------------------ | ----- | ----------- | ---------- |
+| `catalog`          | 🛠️            | 🚀        |                    |                          |       |             |            |
+| `ingestion_server` | 🛠️            |           | 🚀                 | 🛠️                       | 🛠️    |             |            |
+| `api`              | 🛠️            |           | 🛠️                 | 🛠️                       | 🚀    | 🚀          |            |
+| `frontend`         |               |           |                    |                          |       |             | 🚀         |
 
 🚀 denotes that the image is published to GHCR. 🛠️ denotes that the image is
 built but not published.
