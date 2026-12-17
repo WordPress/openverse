@@ -130,16 +130,16 @@ class SustainedRateThrottle(AbstractAnonRateThrottle):
     scope = "anon_sustained"
 
 
-class SharedNetworkSearchRateThrottle(SimpleRateThrottle):
+class AnonSearchRateThrottle(SimpleRateThrottle):
     """
-    Limits all anonymous searches from one of ``THROTTLE_SHARED_NETWORKS`` together.
+    Limits anonymous searches to what testing needs, so that apps register.
 
-    The network of the request's IP address will be used as the unique cache key.
-    This ignores the ``Referrer`` header, which any client can set. Searches from
-    the WordPress block editor are exempt.
+    The IP address of the request will be used as the unique cache key. This
+    ignores the ``Referrer`` header, which any client can set. Searches from the
+    WordPress block editor are exempt.
     """
 
-    scope = "anon_shared_network"
+    scope = "anon_search"
 
     def get_cache_key(self, request, view):
         # adrf's viewsets don't set ``action``
@@ -148,6 +148,22 @@ class SharedNetworkSearchRateThrottle(SimpleRateThrottle):
             return None
 
         if is_block_editor_search(request, view):
+            return None
+
+        return super().get_cache_key(request, view)
+
+
+class SharedNetworkSearchRateThrottle(AnonSearchRateThrottle):
+    """
+    Limits all anonymous searches from one of ``THROTTLE_SHARED_NETWORKS`` together.
+
+    The network of the request's IP address will be used as the unique cache key.
+    """
+
+    scope = "anon_shared_network"
+
+    def get_cache_key(self, request, view):
+        if super().get_cache_key(request, view) is None:
             return None
 
         try:

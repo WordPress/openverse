@@ -31,6 +31,10 @@ THROTTLE_OV_REFERRER_THUMBS = config(
     "THROTTLE_OV_REFERRER_THUMBS", default=THROTTLE_ANON_THUMBS
 )
 
+# Anonymous searches are for the WordPress block editor, which is exempt from this
+# limit, and for testing. Unset means no limit other than the ones above.
+THROTTLE_ANON_SEARCH = config("THROTTLE_ANON_SEARCH", default=None)
+
 # Clients in these networks send each request from a different address, so the
 # limits per IP address don't hold them back. All anonymous searches from one
 # network share a single limit instead, which leaves only enough for testing.
@@ -49,6 +53,7 @@ DEFAULT_THROTTLE_RATES = {
     "anon_sustained": THROTTLE_ANON_SUSTAINED,
     "anon_healthcheck": THROTTLE_ANON_HEALTHCHECK,
     "anon_thumbnail": THROTTLE_ANON_THUMBS,
+    "anon_search": THROTTLE_ANON_SEARCH,
     "anon_shared_network": THROTTLE_ANON_SHARED_NETWORK,
     "ov_referrer_burst": THROTTLE_OV_REFERRER_BURST,
     "ov_referrer_sustained": THROTTLE_OV_REFERRER_SUSTAINED,
@@ -67,6 +72,7 @@ DEFAULT_THROTTLE_RATES = {
 DEFAULT_THROTTLE_CLASSES = (
     "api.utils.throttle.BurstRateThrottle",
     "api.utils.throttle.SustainedRateThrottle",
+    "api.utils.throttle.AnonSearchRateThrottle",
     "api.utils.throttle.SharedNetworkSearchRateThrottle",
     "api.utils.throttle.OpenverseReferrerBurstRateThrottle",
     "api.utils.throttle.OpenverseReferrerSustainedRateThrottle",
