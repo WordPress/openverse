@@ -46,3 +46,5 @@ minimumReleaseAgeExclude:
   - nuxt@4.6.4
   # Security fix for GHSA-3924-r96c-gp9w
   - minimatch@11.0.10
+  # Renovate security update: vite@8.3.7
+  - vite@8.3.7
