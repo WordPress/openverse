@@ -1,5 +1,7 @@
 import abc
+from ipaddress import ip_address
 
+from django.conf import settings
 from rest_framework.throttling import SimpleRateThrottle as BaseSimpleRateThrottle
 
 import structlog
@@ -97,6 +99,34 @@ class BurstRateThrottle(AbstractAnonRateThrottle):
 
 class SustainedRateThrottle(AbstractAnonRateThrottle):
     scope = "anon_sustained"
+
+
+class SharedNetworkSearchRateThrottle(SimpleRateThrottle):
+    """
+    Limits all anonymous searches from one of ``THROTTLE_SHARED_NETWORKS`` together.
+
+    The network of the request's IP address will be used as the unique cache key.
+    This ignores the ``Referrer`` header, which any client can set.
+    """
+
+    scope = "anon_shared_network"
+
+    def get_cache_key(self, request, view):
+        # adrf's viewsets don't set ``action``
+        action = getattr(view, "action_map", {}).get(request.method.lower())
+        if action != "list" or self.has_valid_token(request):
+            return None
+
+        try:
+            address = ip_address(self.get_ident(request))
+        except ValueError:
+            return None
+
+        for network in settings.THROTTLE_SHARED_NETWORKS:
+            if address in network:
+                return self.cache_format % {"scope": self.scope, "ident": network}
+
+        return None
 
 
 class HealthcheckAnonRateThrottle(AbstractAnonRateThrottle):

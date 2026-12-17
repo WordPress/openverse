@@ -1,4 +1,6 @@
-from decouple import config
+from ipaddress import ip_network
+
+from decouple import Csv, config
 
 from conf.settings.base import INSTALLED_APPS
 
@@ -29,11 +31,24 @@ THROTTLE_OV_REFERRER_THUMBS = config(
     "THROTTLE_OV_REFERRER_THUMBS", default=THROTTLE_ANON_THUMBS
 )
 
+# Clients in these networks send each request from a different address, so the
+# limits per IP address don't hold them back. All anonymous searches from one
+# network share a single limit instead.
+# 2606:54c1::/32 is a Cloudflare range with the shared exit addresses of many
+# unrelated scripts.
+THROTTLE_SHARED_NETWORKS = config(
+    "THROTTLE_SHARED_NETWORKS",
+    default="2606:54c1::/32",
+    cast=Csv(cast=ip_network, post_process=tuple),
+)
+THROTTLE_ANON_SHARED_NETWORK = config("THROTTLE_ANON_SHARED_NETWORK", default="60/min")
+
 DEFAULT_THROTTLE_RATES = {
     "anon_burst": THROTTLE_ANON_BURST,
     "anon_sustained": THROTTLE_ANON_SUSTAINED,
     "anon_healthcheck": THROTTLE_ANON_HEALTHCHECK,
     "anon_thumbnail": THROTTLE_ANON_THUMBS,
+    "anon_shared_network": THROTTLE_ANON_SHARED_NETWORK,
     "ov_referrer_burst": THROTTLE_OV_REFERRER_BURST,
     "ov_referrer_sustained": THROTTLE_OV_REFERRER_SUSTAINED,
     "ov_referrer_thumbnail": THROTTLE_OV_REFERRER_THUMBS,
@@ -51,6 +66,7 @@ DEFAULT_THROTTLE_RATES = {
 DEFAULT_THROTTLE_CLASSES = (
     "api.utils.throttle.BurstRateThrottle",
     "api.utils.throttle.SustainedRateThrottle",
+    "api.utils.throttle.SharedNetworkSearchRateThrottle",
     "api.utils.throttle.OpenverseReferrerBurstRateThrottle",
     "api.utils.throttle.OpenverseReferrerSustainedRateThrottle",
     "api.utils.throttle.OAuth2IdBurstRateThrottle",
