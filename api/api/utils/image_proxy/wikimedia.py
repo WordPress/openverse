@@ -20,6 +20,23 @@ WIKIMEDIA_PATH_PARSE = re.compile(
     r"^(?P<path_prefix>.*?)(?P<hash>/[a-z0-9]{1}/[a-z0-9]{2}/)(?P<filename>.*)$"
 )
 
+# Wikimedia only renders thumbnails at the widths listed on
+# https://www.mediawiki.org/wiki/Common_thumbnail_sizes and answers 400 for every
+# other width, which the API surfaced as a 424 to clients.
+WIKIMEDIA_THUMBNAIL_WIDTHS = (20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840)
+
+
+def _supported_thumbnail_width(width: float) -> int:
+    """
+    Return the largest Wikimedia thumbnail width that does not exceed ``width``.
+
+    Widths below the smallest supported one use the smallest, because Wikimedia
+    refuses to render anything narrower.
+    """
+
+    supported = [value for value in WIKIMEDIA_THUMBNAIL_WIDTHS if value <= width]
+    return supported[-1] if supported else WIKIMEDIA_THUMBNAIL_WIDTHS[0]
+
 
 def get_wikimedia_thumbnail_url(
     media_info: MediaInfo, url: ParseResult, request_config: RequestConfig
@@ -37,6 +54,10 @@ def get_wikimedia_thumbnail_url(
         # the default thumbnail size or media_info.width
         # Wikimedia _requires_ sending a width, so there's no other fallback than the default thumbnail size
         width = min(settings.THUMBNAIL_WIDTH_PX, media_info.width or inf)
+
+    # Wikimedia only renders the widths it lists, so round down to one of those;
+    # a non-standard width makes the request fail with a 400.
+    width = _supported_thumbnail_width(width)
 
     params = f"{width}px"
 
