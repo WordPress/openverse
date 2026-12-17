@@ -77,11 +77,12 @@ SPECTACULAR_SETTINGS = {
 
                 ### Rate limits
 
-                Openverse endpoints are rate limited. Anonymous requests should be
-                sufficient for most users. Indeed, https://openverse.org itself
-                operates using anonymous requests from the browser.
+                Openverse endpoints are rate limited. Anonymous requests are only
+                for trying out the API, with a few searches a day for each IP address.
+                Apps and other production uses must register and authenticate their
+                requests.
 
-                Registered users are automatically granted slightly higher limits.
+                Registered users are automatically granted higher limits.
                 Further increases to rate limits are available upon request (see above).
 
                 Every Openverse API response that was subject to rate-limits includes

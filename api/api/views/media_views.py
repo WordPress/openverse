@@ -86,7 +86,7 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
         raise Throttled(
             wait,
             "Request was throttled. Please register with our API and respect the rate "
-            f"limits: {settings.CANONICAL_ORIGIN}/v1/#section/Register-and-Authenticate.",
+            f"limits: {settings.CANONICAL_ORIGIN}/v1/#tag/auth.",
         )
 
     def get_serializer_context(self):

@@ -32,8 +32,8 @@ THROTTLE_OV_REFERRER_THUMBS = config(
 )
 
 # Anonymous searches are for the WordPress block editor, which is exempt from this
-# limit, and for testing. Unset means no limit other than the ones above.
-THROTTLE_ANON_SEARCH = config("THROTTLE_ANON_SEARCH", default=None)
+# limit, and for testing.
+THROTTLE_ANON_SEARCH = config("THROTTLE_ANON_SEARCH", default="10/day")
 
 # Clients in these networks send each request from a different address, so the
 # limits per IP address don't hold them back. All anonymous searches from one

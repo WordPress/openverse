@@ -87,6 +87,7 @@ def test_anon_rate_limit_used_default_throttles(api_client):
     anon_scopes = {
         throttle.BurstRateThrottle.scope,
         throttle.SustainedRateThrottle.scope,
+        throttle.AnonSearchRateThrottle.scope,
     }
 
     assert anon_scopes == applied_scopes
@@ -100,6 +101,7 @@ def test_anon_frontend_referrer_used_default_throttles(api_client):
     ov_referrer_scopes = {
         throttle.OpenverseReferrerBurstRateThrottle.scope,
         throttle.OpenverseReferrerSustainedRateThrottle.scope,
+        throttle.AnonSearchRateThrottle.scope,
     }
 
     assert ov_referrer_scopes == applied_scopes
