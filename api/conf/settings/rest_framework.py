@@ -31,16 +31,12 @@ THROTTLE_OV_REFERRER_THUMBS = config(
     "THROTTLE_OV_REFERRER_THUMBS", default=THROTTLE_ANON_THUMBS
 )
 
-# Anonymous searches are for the WordPress block editor, which is exempt from this
-# limit, and for testing.
+# Enough to try out the API. Searches from the WordPress block editor don't count.
 THROTTLE_ANON_SEARCH = config("THROTTLE_ANON_SEARCH", default="10/day")
 
-# Clients in these networks send each request from a different address, so the
-# limits per IP address don't hold them back. All anonymous searches from one
-# network share a single limit instead, which leaves only enough for testing.
-# Searches from the WordPress block editor are exempt.
-# 2606:54c1::/32 is a Cloudflare range with the shared exit addresses of many
-# unrelated scripts.
+# Clients in these networks keep changing their address, so the limits per IP
+# address don't stop them. Each network gets one limit for all its clients.
+# 2606:54c1::/32 belongs to Cloudflare and is shared by many unrelated scripts.
 THROTTLE_SHARED_NETWORKS = config(
     "THROTTLE_SHARED_NETWORKS",
     default="2606:54c1::/32",

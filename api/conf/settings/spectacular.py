@@ -77,10 +77,9 @@ SPECTACULAR_SETTINGS = {
 
                 ### Rate limits
 
-                Openverse endpoints are rate limited. Anonymous requests are only
-                for trying out the API, with a few searches a day for each IP address.
-                Apps and other production uses must register and authenticate their
-                requests.
+                Openverse endpoints are rate limited. Without an API key, you can
+                make a few searches a day to try out the API. If you are building an
+                app, please register and authenticate your requests.
 
                 Registered users are automatically granted higher limits.
                 Further increases to rate limits are available upon request (see above).

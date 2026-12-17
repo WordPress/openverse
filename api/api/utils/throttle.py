@@ -12,7 +12,7 @@ from api.constants.media_types import IMAGE_TYPE
 
 logger = structlog.get_logger(__name__)
 
-# The block editor calls the API without a token, always with these filters:
+# The block editor searches without a token and always sends these filters:
 # https://github.com/WordPress/gutenberg/blob/trunk/packages/editor/src/components/media-categories/index.ts
 BLOCK_EDITOR_FILTERS = {
     "mature": "false",
@@ -24,11 +24,11 @@ BLOCK_EDITOR_PARAMS = {*BLOCK_EDITOR_FILTERS, "q", "page_size"}
 
 def is_block_editor_search(request, view):
     """
-    Check whether an image search looks like one from the block editor.
+    Check whether a search looks like it came from the WordPress block editor.
 
-    Browsers add the ``Origin`` header to the editor's requests, and scripts don't
-    unless they set it. Any client can copy the header and the parameters, so this
-    must not lift the limits per IP address.
+    Browsers send an ``Origin`` header with the editor's requests. Scripts usually
+    don't, but they can copy it along with the parameters, so these searches still
+    need the limits per IP address.
     """
 
     params = request.query_params
@@ -132,11 +132,10 @@ class SustainedRateThrottle(AbstractAnonRateThrottle):
 
 class AnonSearchRateThrottle(SimpleRateThrottle):
     """
-    Limits anonymous searches to what testing needs, so that apps register.
+    Allows each IP address a few anonymous searches, enough to try out the API.
 
-    The IP address of the request will be used as the unique cache key. This
-    ignores the ``Referrer`` header, which any client can set. Searches from the
-    WordPress block editor are exempt.
+    Block editor searches don't count. The ``Referrer`` header is ignored because
+    any client can set it.
     """
 
     scope = "anon_search"
@@ -154,11 +153,7 @@ class AnonSearchRateThrottle(SimpleRateThrottle):
 
 
 class SharedNetworkSearchRateThrottle(AnonSearchRateThrottle):
-    """
-    Limits all anonymous searches from one of ``THROTTLE_SHARED_NETWORKS`` together.
-
-    The network of the request's IP address will be used as the unique cache key.
-    """
+    """Counts all anonymous searches from a shared network together."""
 
     scope = "anon_shared_network"
 
