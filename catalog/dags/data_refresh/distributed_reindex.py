@@ -269,8 +269,13 @@ def _get_private_ip(instance_id: str, ec2_hook: EC2Hook) -> str:
     return reservations[0].get("Instances", {})[0].get("PrivateIpAddress")
 
 
-# A retry after a timed-out request could start a second reindex of the same range
-@task(retries=0, multiple_outputs=True)
+@task(
+    # A retry after a timed-out request could start a second reindex of the same range
+    retries=0,
+    multiple_outputs=True,
+    # Run locally when create instance tasks are skipped
+    trigger_rule=TriggerRule.NONE_FAILED,
+)
 @setup_ec2_hook
 def trigger_reindexing_task(
     server: str,
