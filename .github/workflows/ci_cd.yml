@@ -954,7 +954,7 @@ jobs:
           locales: "test"
 
       - name: Run Playwright tests
-        run: just frontend/run ${{ matrix.script }} --workers=4
+        run: just frontend/run ${{ matrix.script }} --workers=2
 
       - name: Check for changes after running tests with -u
         id: check_snapshots_changed
