@@ -3,7 +3,6 @@ import { definePageMeta, useAsyncData, useHead } from "#imports"
 
 import { skipToContentTargetId } from "#shared/constants/window"
 import { IMAGE } from "#shared/constants/media"
-import type { CollectionParams } from "#shared/types/search"
 import { useCollection } from "~/composables/use-collection"
 import { usePageRobotsRule } from "~/composables/use-page-robots-rule"
 
@@ -35,11 +34,7 @@ useHead(() => ({
   title: pageTitle.value,
 }))
 
-// Collection params are not nullable in the collections route, this is enforced by the middleware
-// Question: should this non-nullability be filtered in the type and enforced in runtime by `useCollection`?
-usePageRobotsRule(
-  `${(collectionParams.value as NonNullable<CollectionParams>).collection}-collection`
-)
+usePageRobotsRule(`${collectionParams.value.collection}-collection`)
 
 /**
  * Media is not empty when we navigate back to this page, so we don't need
@@ -59,7 +54,6 @@ await useAsyncData(
     class="p-6 pt-0 lg:p-10 lg:pt-2"
   >
     <VCollectionResults
-      v-if="collectionParams"
       search-term=""
       :is-fetching="isFetching"
       :results="{ type: 'image', items: media }"
