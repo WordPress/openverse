@@ -16,6 +16,7 @@ import { skipToContentTargetId } from "#shared/constants/window"
 import { firstParam, validateUUID } from "#shared/utils/query-utils"
 import { handledClientSide } from "#shared/utils/errors"
 import type { ImageDetail } from "#shared/types/media"
+import { getMainImageSrc } from "~/utils/image-source"
 import { useSingleResultStore } from "~/stores/media/single-result"
 import { useAnalytics } from "~/composables/use-analytics"
 import { useSensitiveMedia } from "~/composables/use-sensitive-media"
@@ -74,12 +75,15 @@ const isLoadingOnClient = computed(
   () => !(import.meta.server || nuxtApp.isHydrating)
 )
 
+const mainImageSrc = computed(() => getMainImageSrc(image.value))
+
 /**
  * To make sure that image is loaded fast, we `src` to `image.thumbnail`,
- * and replace it with the provider image once the thumbnail is loaded.
+ * and replace it with the main image source (provider URL, or full-size
+ * uncompressed thumbnail for XCF/DjVu) once the thumbnail is loaded.
  */
 const imageSrc = ref(
-  isLoadingOnClient.value ? image.value?.thumbnail : image.value?.url
+  isLoadingOnClient.value ? image.value?.thumbnail : mainImageSrc.value
 )
 
 /**
@@ -134,13 +138,18 @@ const onImageError = (event: Event) => {
   if (!(event.target instanceof HTMLImageElement)) {
     return
   }
+  const thumbnail = image.value?.thumbnail
   imageSrc.value =
-    event.target.src === image.value?.url ? image.value.thumbnail : errorImage
+    event.target.src === mainImageSrc.value &&
+    thumbnail &&
+    thumbnail !== mainImageSrc.value
+      ? thumbnail
+      : errorImage
 }
 /**
  * When the load event is fired for the thumbnail image, we set the dimensions
- * of the image, and replace the image src attribute with the `image.url`
- * to load the original provider image.
+ * of the image, and replace the image src attribute with `mainImageSrc`
+ * to load the full-resolution image (or full-size thumbnail for XCF/DjVu).
  * @param event - the image load event.
  */
 const onImageLoaded = (event: Event) => {
@@ -176,7 +185,7 @@ const onImageLoaded = (event: Event) => {
         })
     }
 
-    imageSrc.value = image.value.url
+    imageSrc.value = mainImageSrc.value
     isLoadingMainImage.value = false
   }
 }
@@ -189,7 +198,7 @@ const fetchImage = async () => {
   const fetchedImage = await singleResultStore.fetch(IMAGE, mediaId.value)
   if (fetchedImage) {
     image.value = fetchedImage
-    imageSrc.value = fetchedImage.thumbnail
+    imageSrc.value = fetchedImage.thumbnail ?? getMainImageSrc(fetchedImage)
     return fetchedImage
   }
   throw new Error(`Could not fetch image with id ${mediaId.value}`)
