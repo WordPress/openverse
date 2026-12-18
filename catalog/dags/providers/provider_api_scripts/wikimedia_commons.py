@@ -108,6 +108,7 @@ entirely and eschew the popularity data for these items.
 
 import argparse
 import logging
+import re
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
@@ -122,6 +123,9 @@ from providers.provider_api_scripts.provider_data_ingester import ProviderDataIn
 
 
 logger = logging.getLogger(__name__)
+
+# Matches an opening or closing HTML tag, e.g. `<div class='fn'>` or `</b>`
+HTML_TAG_PATTERN = re.compile(r"</?[a-zA-Z][^>]*>")
 
 
 class WikimediaCommonsDataIngester(ProviderDataIngester):
@@ -483,12 +487,34 @@ class WikimediaCommonsDataIngester(ProviderDataIngester):
         return media_info.get("extmetadata", {}).get(ext_key, {}).get("value")
 
     @staticmethod
+    def clean_html_title(title: str) -> str:
+        """
+        Reduce a title that contains HTML markup to its visible text.
+
+        Some Wikimedia Commons ``ObjectName`` values are HTML fragments, such as
+        ``<div class='fn'> Title</div>``. Elements hidden with ``display:none``
+        (e.g. QuickStatements helper text) are dropped, the remaining text is
+        kept and whitespace is collapsed. Titles with no tags are returned as-is,
+        so plain text like ``A < B`` or ``Tom & Jerry`` is not altered.
+        """
+        if not HTML_TAG_PATTERN.search(title):
+            return title
+
+        root = html.fragment_fromstring(title, create_parent="div")
+        for hidden in root.xpath(
+            ".//*[contains(translate(@style, ' ', ''), 'display:none')]"
+        ):
+            hidden.drop_tree()
+        return " ".join("".join(root.xpath(".//text()")).split())
+
+    @staticmethod
     def extract_title(media_info):
         # Titles often have 'File:filename.jpg' form
         # We remove the 'File:' and extension from title
         title = WikimediaCommonsDataIngester.extract_ext_value(media_info, "ObjectName")
         if not title:
             title = media_info.get("title")
+        title = WikimediaCommonsDataIngester.clean_html_title(title)
         if title.startswith("File:"):
             title = title.replace("File:", "", 1)
         last_dot_position = title.rfind(".")
