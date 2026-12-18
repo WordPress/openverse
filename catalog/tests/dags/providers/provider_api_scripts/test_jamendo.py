@@ -152,6 +152,57 @@ def test_get_record_data_handles_no_artist():
     assert actual_data.get("creator_url") is None
 
 
+@pytest.mark.parametrize(
+    ("field", "output_field", "raw", "expected"),
+    [
+        ("name", "title", "Black &amp; White", "Black & White"),
+        ("name", "title", "&quot;In anger&quot;", '"In anger"'),
+        ("name", "title", "Don&#39;t Stop", "Don't Stop"),
+        ("name", "title", "Plain title", "Plain title"),
+        ("name", "title", "Black & White", "Black & White"),
+        # Only unescaped once
+        ("name", "title", "Black &amp;amp; White", "Black &amp; White"),
+        ("artist_name", "creator", "Arrow &amp; Olive", "Arrow & Olive"),
+        ("artist_name", "creator", "&quot;Dazie&quot; Mae", '"Dazie" Mae'),
+        ("artist_name", "creator", "Rock &#39;n&#39; Roll", "Rock 'n' Roll"),
+        ("artist_name", "creator", "  Plain Artist  ", "Plain Artist"),
+        ("artist_name", "creator", "Arrow & Olive", "Arrow & Olive"),
+        ("album_name", "audio_set", "Wine &amp; Chill", "Wine & Chill"),
+        ("album_name", "audio_set", "The &quot;Album&quot;", 'The "Album"'),
+        ("album_name", "audio_set", "Bob&#39;s Album", "Bob's Album"),
+        ("album_name", "audio_set", "Plain Album", "Plain Album"),
+        ("album_name", "audio_set", "Wine & Chill", "Wine & Chill"),
+    ],
+)
+def test_get_record_data_unescapes_html_entities(field, output_field, raw, expected):
+    audio_data = _get_resource_json("audio_data_example.json")
+    audio_data[field] = raw
+
+    actual_data = jamendo.get_record_data(audio_data)
+    assert actual_data.get(output_field) == expected
+
+
+@pytest.mark.parametrize("field", ["name", "album_name"])
+def test_get_record_data_unescape_keeps_missing_text_as_none(field):
+    audio_data = _get_resource_json("audio_data_example.json")
+    audio_data[field] = None
+
+    actual_data = jamendo.get_record_data(audio_data)
+    output_field = {"name": "title", "album_name": "audio_set"}[field]
+    assert actual_data.get(output_field) is None
+
+
+def test_get_record_data_builds_set_url_from_unescaped_album_name():
+    audio_data = _get_resource_json("audio_data_example.json")
+    audio_data["album_name"] = "Wine &amp; Chill"
+    audio_data["album_id"] = "123"
+
+    actual_data = jamendo.get_record_data(audio_data)
+    assert (
+        actual_data.get("set_url") == "https://www.jamendo.com/album/123/wine-&-chill"
+    )
+
+
 def test_get_tags():
     item_data = {
         "musicinfo": {
