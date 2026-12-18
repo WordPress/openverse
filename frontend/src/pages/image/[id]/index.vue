@@ -115,6 +115,7 @@ useHead(() => ({
 }))
 
 const isLoadingMainImage = ref(true)
+const hasCheckedFiletype = ref(false)
 const sketchFabfailure = ref(false)
 
 const sketchFabUid = computed(() => {
@@ -126,6 +127,27 @@ const sketchFabUid = computed(() => {
     .split("/")[0]
 })
 
+const fetchImageFiletype = (url: string) => {
+  if (hasCheckedFiletype.value) {
+    return
+  }
+  hasCheckedFiletype.value = true
+  axios
+    .head(url)
+    .then((res) => {
+      const imageType = res.headers["content-type"] as string | undefined
+      if (singleResultStore.mediaItem) {
+        singleResultStore.mediaItem.filetype = imageType
+      }
+    })
+    .catch(() => {
+      /**
+       * Do nothing. This avoids the console warning "Uncaught (in promise) Error:
+       * Network Error" in Firefox in development mode.
+       */
+    })
+}
+
 /**
  * On image error, fall back on image thumbnail or the error image.
  * @param event - image load error event.
@@ -134,13 +156,22 @@ const onImageError = (event: Event) => {
   if (!(event.target instanceof HTMLImageElement)) {
     return
   }
-  imageSrc.value =
-    event.target.src === image.value?.url ? image.value.thumbnail : errorImage
+  const isMainImageError =
+    imageSrc.value === image.value?.url || event.target.src === image.value?.url
+  isLoadingMainImage.value = false
+  if (
+    isMainImageError &&
+    image.value?.thumbnail &&
+    image.value.thumbnail !== image.value.url
+  ) {
+    imageSrc.value = image.value.thumbnail
+    return
+  }
+  imageSrc.value = errorImage
 }
 /**
- * When the load event is fired for the thumbnail image, we set the dimensions
- * of the image, and replace the image src attribute with the `image.url`
- * to load the original provider image.
+ * On client navigation the thumbnail loads first and is then swapped to
+ * `image.url`. Only update dimensions once the main provider image loads.
  * @param event - the image load event.
  */
 const onImageLoaded = (event: Event) => {
@@ -150,35 +181,28 @@ const onImageLoaded = (event: Event) => {
 
   isLoadingThumbnail.value = false
 
-  if (isLoadingMainImage.value) {
-    const dimensions = {
-      width: event.target.naturalWidth,
-      height: event.target.naturalHeight,
-    }
-    if (singleResultStore.mediaItem?.frontendMediaType === IMAGE) {
-      singleResultStore.mediaItem.width = dimensions.width
-      singleResultStore.mediaItem.height = dimensions.height
-    }
-    if (!image.value.filetype) {
-      axios
-        .head(image.value.url)
-        .then((res) => {
-          const imageType = res.headers["content-type"] as string | undefined
-          if (singleResultStore.mediaItem) {
-            singleResultStore.mediaItem.filetype = imageType
-          }
-        })
-        .catch(() => {
-          /**
-           * Do nothing. This avoids the console warning "Uncaught (in promise) Error:
-           * Network Error" in Firefox in development mode.
-           */
-        })
-    }
-
-    imageSrc.value = image.value.url
-    isLoadingMainImage.value = false
+  if (!isLoadingMainImage.value) {
+    return
   }
+
+  if (!image.value.filetype) {
+    fetchImageFiletype(image.value.url)
+  }
+
+  if (imageSrc.value !== image.value.url) {
+    imageSrc.value = image.value.url
+    return
+  }
+
+  if (
+    singleResultStore.mediaItem?.frontendMediaType === IMAGE &&
+    event.target.naturalWidth > 0 &&
+    event.target.naturalHeight > 0
+  ) {
+    singleResultStore.mediaItem.width = event.target.naturalWidth
+    singleResultStore.mediaItem.height = event.target.naturalHeight
+  }
+  isLoadingMainImage.value = false
 }
 
 const fetchImage = async () => {
