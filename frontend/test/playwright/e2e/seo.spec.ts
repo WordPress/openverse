@@ -114,6 +114,22 @@ test.describe("page metadata", () => {
   }
 })
 
+test.describe("translated page metadata", () => {
+  for (const url of ["/es", "/es/this-page-does-not-exist"]) {
+    test(`${url}`, async ({ page }) => {
+      await preparePageForTests(page, "xl")
+      await page.goto(url)
+      await expect(page).toHaveTitle(
+        "Imágenes, audio y más con licencias abiertas | Openverse"
+      )
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+        "content",
+        "Busca entre más de 800 millones de imágenes, fotos, audio y otros tipos de medios gratuitos y con licencias abiertas para reutilizar y remezclar."
+      )
+    })
+  }
+})
+
 test.describe("robots.txt", () => {
   test("snapshot", async ({ page }) => {
     await page.goto("/robots.txt")

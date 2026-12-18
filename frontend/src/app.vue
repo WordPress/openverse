@@ -3,6 +3,7 @@ import {
   computed,
   onMounted,
   useHead,
+  useI18n,
   useLocaleHead,
   useRuntimeConfig,
 } from "#imports"
@@ -30,6 +31,8 @@ const headerHeight = computed(() => {
   return `--header-height: ${uiStore.headerHeight}px`
 })
 
+const { t } = useI18n({ useScope: "global" })
+
 const head = useLocaleHead({ dir: true, seo: true })
 useHead(() => ({
   htmlAttrs: {
@@ -37,8 +40,17 @@ useHead(() => ({
     dir: head.value?.htmlAttrs?.dir ?? "ltr",
   },
   bodyAttrs: { class: darkMode.cssClass, style: headerHeight },
-  title: "Openly Licensed Images, Audio and More | Openverse",
-  meta: [...commonMeta, ...(head.value.meta ?? [])],
+  title: `${t("meta.title")} | Openverse`,
+  meta: [
+    ...commonMeta,
+    { name: "description", content: t("meta.description") },
+    {
+      key: "og:description",
+      name: "og:description",
+      content: t("meta.description"),
+    },
+    ...(head.value.meta ?? []),
+  ],
   link: [
     ...favicons,
     ...(head.value.link ?? []),
