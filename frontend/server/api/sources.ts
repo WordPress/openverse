@@ -6,7 +6,10 @@ import {
   supportedMediaTypes,
   type SupportedMediaType,
 } from "#shared/constants/media"
-import { userAgentHeader } from "#shared/constants/user-agent.mjs"
+import {
+  getRequestedWithHeader,
+  userAgentHeader,
+} from "#shared/constants/user-agent.mjs"
 import { mediaSlug } from "#shared/utils/query-utils"
 
 const UPDATE_FREQUENCY_SECONDS = 60 * 60 // 1 hour
@@ -27,6 +30,7 @@ const getSources = defineCachedFunction(
         headers: {
           ...getProxyRequestHeaders(event),
           ...userAgentHeader,
+          ...getRequestedWithHeader(true),
           "Content-Type": "application/json",
           Accept: "application/json",
         },
