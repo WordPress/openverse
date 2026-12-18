@@ -4,10 +4,28 @@ import { ref, Ref } from "vue"
 import {
   ALL_MEDIA,
   searchTypes,
+  supportedMediaTypes,
   supportedSearchTypes,
 } from "#shared/constants/media"
 import { getRouteNameString } from "#shared/utils/route-utils"
 import usePages from "~/composables/use-pages"
+
+import type { RouteLocationNormalized } from "vue-router"
+
+/**
+ * Returns true when `route` is a collection route, ignoring any i18n locale suffix.
+ * When `mediaType` is provided, checks that the route matches `${mediaType}-collection`.
+ */
+export const isCollectionRoute = (
+  route: RouteLocationNormalized,
+  mediaType?: (typeof supportedMediaTypes)[number]
+): boolean => {
+  const baseName = getRouteNameString(route).split("__")[0]
+  if (mediaType) {
+    return baseName === `${mediaType}-collection`
+  }
+  return supportedMediaTypes.some((type) => baseName === `${type}-collection`)
+}
 
 /**
  * Reactive property that returns true only on the matching routes.
