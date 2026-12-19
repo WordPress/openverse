@@ -1,6 +1,7 @@
 import { useNuxtApp } from "#imports"
 
 import { defineStore } from "pinia"
+import { isShallowEqualObjects } from "@wordpress/is-shallow-equal"
 
 import {
   ALL_MEDIA,
@@ -42,6 +43,10 @@ export interface MediaState {
     audio: FetchState
     image: FetchState
   }
+  lastFetchedQuery: {
+    audio: Record<string, string | undefined> | null
+    image: Record<string, string | undefined> | null
+  }
   currentPage: number
 }
 export type MediaResults = {
@@ -74,6 +79,10 @@ export const useMediaStore = defineStore("media", {
     mediaFetchState: {
       [AUDIO]: { status: "idle", error: null },
       [IMAGE]: { status: "idle", error: null },
+    },
+    lastFetchedQuery: {
+      [AUDIO]: null,
+      [IMAGE]: null,
     },
     currentPage: 0,
   }),
@@ -439,20 +448,42 @@ export const useMediaStore = defineStore("media", {
       this.results[mediaType].count = 0
       this.results[mediaType].page = 0
       this.results[mediaType].pageCount = 0
+      this.lastFetchedQuery[mediaType] = null
+    },
+
+    /**
+     * Returns whether results for the current search query have already been
+     * successfully fetched for the given media type.
+     */
+    hasFetchedQuery(mediaType: SupportedMediaType): boolean {
+      const lastQuery = this.lastFetchedQuery[mediaType]
+      if (!lastQuery || this.mediaFetchState[mediaType].status !== "success") {
+        return false
+      }
+      const searchStore = useSearchStore()
+      return isShallowEqualObjects(
+        lastQuery,
+        searchStore.getApiRequestQuery(mediaType)
+      )
     },
 
     /**
      * Fetches the selected media types.
      * If the search query changed, fetch state is reset, otherwise only the media types for which
-     * fetchState.isFinished is not true are fetched.
+     * results have not already been fetched for the current query are fetched.
      */
     async fetchMedia(
       payload: { shouldPersistMedia?: boolean } = {}
     ): Promise<Results> {
       const shouldPersistMedia = Boolean(payload.shouldPersistMedia)
+      const mediaTypesToFetch = shouldPersistMedia
+        ? this._fetchableMediaTypes
+        : this._fetchableMediaTypes.filter(
+            (mediaType) => !this.hasFetchedQuery(mediaType)
+          )
 
       await Promise.allSettled(
-        this._fetchableMediaTypes.map((mediaType) =>
+        mediaTypesToFetch.map((mediaType) =>
           this.fetchSingleMediaType({ mediaType, shouldPersistMedia })
         )
       )
@@ -481,6 +512,7 @@ export const useMediaStore = defineStore("media", {
     }) {
       const searchStore = useSearchStore()
       const queryParams = searchStore.getApiRequestQuery(mediaType)
+      const baseQuery = { ...queryParams }
       let page = this.results[mediaType].page + 1
 
       if (shouldPersistMedia) {
@@ -537,6 +569,7 @@ export const useMediaStore = defineStore("media", {
           shouldPersistMedia,
           page,
         })
+        this.lastFetchedQuery[mediaType] = errorData ? null : baseQuery
 
         this.currentPage = page
         return mediaCount
