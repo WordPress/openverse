@@ -24,6 +24,7 @@ import type { FeatureState } from "#shared/constants/feature-flag"
 import type { SearchFilterKeys, SearchQuery } from "#shared/types/search"
 import { computeQueryParams, useSearchStore } from "~/stores/search"
 import { useFeatureFlagStore } from "~/stores/feature-flag"
+import { useMediaStore } from "~/stores/media"
 
 function isSupportedSearchType(value: string): value is SupportedSearchType {
   return supportedSearchTypes.includes(value as SupportedSearchType)
@@ -362,6 +363,34 @@ describe("Search Store", () => {
         expect(searchStore.apiSearchQueryParams).toEqual(expectedQueryParams)
       }
     )
+
+    it("`setSearchStateFromUrl` preserves fetched media when search state has not changed", async () => {
+      const searchStore = useSearchStore()
+      searchStore.setSearchStateFromUrl({
+        path: "/search/image",
+        urlQuery: { q: "cat", license: "by" },
+      })
+
+      const mediaStore = useMediaStore()
+      mediaStore.mediaFetchState.image = { status: "success", error: null }
+      mediaStore.results.image.count = 10
+      const clearMediaSpy = vi.spyOn(mediaStore, "clearMedia")
+
+      searchStore.setSearchStateFromUrl({
+        path: "/search/image",
+        urlQuery: { q: "cat", license: "by" },
+      })
+
+      expect(clearMediaSpy).not.toHaveBeenCalled()
+      expect(mediaStore.results.image.count).toBe(10)
+
+      searchStore.setSearchStateFromUrl({
+        path: "/search/image",
+        urlQuery: { q: "dog", license: "by" },
+      })
+
+      expect(clearMediaSpy).toHaveBeenCalledTimes(1)
+    })
 
     it.each`
       filterType           | codeIdx

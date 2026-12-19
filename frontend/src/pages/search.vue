@@ -77,7 +77,12 @@ const fetchMedia = async (payload: { shouldPersistMedia?: boolean } = {}) => {
   if (shouldNotRefetch) {
     return
   }
-  if (!payload.shouldPersistMedia) {
+  const needsFetch =
+    payload.shouldPersistMedia ||
+    mediaStore._fetchableMediaTypes.some(
+      (mediaType) => !mediaStore.hasFetchedQuery(mediaType)
+    )
+  if (!payload.shouldPersistMedia && needsFetch) {
     searchResults.value = { type: searchType.value, items: [] }
   }
 

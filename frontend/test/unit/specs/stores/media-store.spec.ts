@@ -577,6 +577,48 @@ describe("media store", () => {
       expect(mediaStore.currentPage).toEqual(2)
     })
 
+    it("fetchMedia avoids re-querying when current query results are already fetched", async () => {
+      const searchMock = vi.fn((mediaType: SupportedMediaType) =>
+        Promise.resolve(apiResult(mediaType, { pageCount: 3 }))
+      )
+      mocks.createApiClient.mockImplementation(
+        vi.fn(() => ({ search: searchMock }))
+      )
+      const searchStore = useSearchStore()
+      searchStore.setSearchTerm("cat")
+      searchStore.searchType = IMAGE
+
+      const mediaStore = useMediaStore()
+      const firstMedia = await mediaStore.fetchMedia()
+      expect(searchMock).toHaveBeenCalledTimes(1)
+      expect(firstMedia.items.length).toEqual(4)
+
+      const secondMedia = await mediaStore.fetchMedia()
+      expect(searchMock).toHaveBeenCalledTimes(1)
+      expect(secondMedia.items.length).toEqual(4)
+    })
+
+    it("fetchMedia re-queries when the query changes", async () => {
+      const searchMock = vi.fn((mediaType: SupportedMediaType) =>
+        Promise.resolve(apiResult(mediaType, { pageCount: 3 }))
+      )
+      mocks.createApiClient.mockImplementation(
+        vi.fn(() => ({ search: searchMock }))
+      )
+      const searchStore = useSearchStore()
+      searchStore.setSearchTerm("cat")
+      searchStore.searchType = IMAGE
+
+      const mediaStore = useMediaStore()
+      await mediaStore.fetchMedia()
+      expect(searchMock).toHaveBeenCalledTimes(1)
+
+      searchStore.setSearchTerm("dog")
+      await mediaStore.fetchMedia()
+      expect(searchMock).toHaveBeenCalledTimes(2)
+      expect(searchMock).toHaveBeenLastCalledWith("image", { q: "dog" })
+    })
+
     it("fetchMedia handles rejected promises", async () => {
       mocks.createApiClient.mockImplementationOnce(
         vi.fn(() => ({

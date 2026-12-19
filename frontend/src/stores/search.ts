@@ -3,6 +3,7 @@ import type { Ref } from "vue"
 
 import { defineStore } from "pinia"
 import { useStorage } from "@vueuse/core"
+import { isShallowEqualObjects } from "@wordpress/is-shallow-equal"
 
 import {
   ALL_MEDIA,
@@ -381,16 +382,20 @@ export const useSearchStore = defineStore("search", {
     }) {
       const query = queryDictionaryToQueryParams(urlQuery)
 
+      const mediaStore = useMediaStore()
+      const previousStrategy = this.strategy
+      const previousSearchType = this.searchType
+      const previousQuery =
+        previousStrategy === "default" ? this.apiSearchQueryParams : null
+
       this.strategy = "default"
       this.collectionParams = null
-
-      const mediaStore = useMediaStore()
-      mediaStore.clearMedia()
 
       this.setSearchTerm(query.q)
       this.searchType = pathToSearchType(path)
 
       if (!isSearchTypeSupported(this.searchType)) {
+        mediaStore.clearMedia()
         return
       }
 
@@ -400,6 +405,16 @@ export const useSearchStore = defineStore("search", {
         defaultFilters: this.getBaseFiltersWithProviders(),
       })
       this.replaceFilters(newFilterData)
+
+      const hasSearchChanged =
+        previousQuery === null ||
+        previousSearchType !== this.searchType ||
+        !isShallowEqualObjects(previousQuery, this.apiSearchQueryParams) ||
+        mediaStore.fetchState.status !== "success"
+
+      if (hasSearchChanged) {
+        mediaStore.clearMedia()
+      }
     },
     updateRecentSearches(entries: string[]) {
       useStorage("recent-searches", entries).value = entries
