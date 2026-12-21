@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  getRouteRules,
   onMounted,
   useCookie,
   useHead,
@@ -8,6 +9,7 @@ import {
   useNuxtApp,
   useRoute,
   useRuntimeConfig,
+  useState,
 } from "#imports"
 
 import { meta as commonMeta } from "#shared/constants/meta"
@@ -26,6 +28,14 @@ const route = useRoute()
 
 const featureFlagStore = useFeatureFlagStore()
 const uiStore = useUiStore()
+
+const isPrerendered = Boolean(
+  nuxtApp.payload.prerenderedAt || getRouteRules({ path: route.path }).prerender
+)
+const arePrerenderedCookiesHydrated = useState(
+  "prerendered-cookies-hydrated",
+  () => !isPrerendered
+)
 
 const darkMode = useDarkMode()
 
@@ -73,7 +83,7 @@ useHead(() => ({
  */
 onMounted(() => {
   // Prerendered routes bypass per-request server plugin initialization, so hydrate
-  // user cookie preferences on mount before syncing breakpoint and analytics state.
+  // user cookie preferences on mount before revealing banners and syncing layout state.
   if (nuxtApp.payload.prerenderedAt) {
     const featureCookies =
       useCookie<OpenverseCookieState["features"]>("features")
@@ -87,6 +97,7 @@ onMounted(() => {
     const uiCookies = useCookie<OpenverseCookieState["ui"]>("ui")
     uiStore.initFromCookies(uiCookies.value ?? {})
   }
+  arePrerenderedCookiesHydrated.value = true
 
   const { updateBreakpoint } = useUiLayout()
   updateBreakpoint()
