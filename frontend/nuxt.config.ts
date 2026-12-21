@@ -117,6 +117,22 @@ export default defineNuxtConfig({
     "/external-sources": { redirect: { to: "/about", statusCode: 301 } },
   },
   /**
+   * Exclude routes that require query parameters and otherwise return 404 or redirect.
+   * @see {@link https://nuxtseo.com/sitemap/api/config}
+   */
+  sitemap: {
+    exclude: [
+      "/search",
+      "/search/**",
+      "/*/search",
+      "/*/search/**",
+      "/audio/collection",
+      "/*/audio/collection",
+      "/image/collection",
+      "/*/image/collection",
+    ],
+  },
+  /**
    * Robots.txt rules are configured here via the \@nuxtjs/robots package.
    * @see {@link https://nuxtseo.com/robots/guides/nuxt-config}
    */
