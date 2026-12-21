@@ -10,6 +10,7 @@ import {
   useRoute,
   useRuntimeConfig,
   useState,
+  ref,
 } from "#imports"
 
 import { meta as commonMeta } from "#shared/constants/meta"
@@ -29,6 +30,7 @@ const route = useRoute()
 const featureFlagStore = useFeatureFlagStore()
 const uiStore = useUiStore()
 
+const isHydrated = ref(false)
 const isPrerendered = Boolean(
   nuxtApp.payload.prerenderedAt || getRouteRules({ path: route.path }).prerender
 )
@@ -102,11 +104,15 @@ onMounted(() => {
   const { updateBreakpoint } = useUiLayout()
   updateBreakpoint()
   featureFlagStore.syncAnalyticsWithLocalStorage()
+  isHydrated.value = true
 })
 </script>
 
 <template>
-  <div :class="[isDesktopLayout ? 'desktop' : 'mobile', breakpoint]">
+  <div
+    :class="[isDesktopLayout ? 'desktop' : 'mobile', breakpoint]"
+    :data-hydrated="isHydrated || undefined"
+  >
     <VSkipToContentButton />
     <NuxtLayout>
       <NuxtPage />
