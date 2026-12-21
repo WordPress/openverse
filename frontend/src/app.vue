@@ -2,13 +2,17 @@
 import {
   computed,
   onMounted,
+  useCookie,
   useHead,
   useLocaleHead,
+  useNuxtApp,
+  useRoute,
   useRuntimeConfig,
 } from "#imports"
 
 import { meta as commonMeta } from "#shared/constants/meta"
 import { favicons } from "#shared/constants/favicons"
+import type { OpenverseCookieState } from "#shared/types/cookies"
 import { useUiStore } from "~/stores/ui"
 import { useFeatureFlagStore } from "~/stores/feature-flag"
 import { useUiLayout } from "~/composables/use-layout"
@@ -17,6 +21,8 @@ import { useDarkMode } from "~/composables/use-dark-mode"
 import VSkipToContentButton from "~/components/VSkipToContentButton.vue"
 
 const config = useRuntimeConfig()
+const nuxtApp = useNuxtApp()
+const route = useRoute()
 
 const featureFlagStore = useFeatureFlagStore()
 const uiStore = useUiStore()
@@ -66,6 +72,22 @@ useHead(() => ({
  * and then a page is opened on SSR on a `lg` screen.
  */
 onMounted(() => {
+  // Prerendered routes bypass per-request server plugin initialization, so hydrate
+  // user cookie preferences on mount before syncing breakpoint and analytics state.
+  if (nuxtApp.payload.prerenderedAt) {
+    const featureCookies =
+      useCookie<OpenverseCookieState["features"]>("features")
+    featureFlagStore.initFromCookies(featureCookies.value ?? {})
+
+    const sessionFeatures =
+      useCookie<OpenverseCookieState["sessionFeatures"]>("sessionFeatures")
+    featureFlagStore.initFromCookies(sessionFeatures.value ?? {})
+    featureFlagStore.initFromQuery(route.query)
+
+    const uiCookies = useCookie<OpenverseCookieState["ui"]>("ui")
+    uiStore.initFromCookies(uiCookies.value ?? {})
+  }
+
   const { updateBreakpoint } = useUiLayout()
   updateBreakpoint()
   featureFlagStore.syncAnalyticsWithLocalStorage()

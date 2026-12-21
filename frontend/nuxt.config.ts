@@ -4,9 +4,33 @@ import { defineNuxtConfig } from "nuxt/config"
 import tailwindcss from "@tailwindcss/vite"
 
 import { disallowedBots } from "./shared/constants/disallowed-bots"
+import { getPrerenderRouteRules } from "./shared/utils/route-utils"
 import locales from "./i18n/data/valid-locales.json"
 
 import type { LocaleObject } from "@nuxtjs/i18n"
+
+const i18nLocales = [
+  {
+    /* Nuxt i18n fields */
+
+    code: "en", // unique identifier for the locale in Vue i18n
+    dir: "ltr",
+    file: "en.json",
+    language: "en", // used for SEO purposes (html lang attribute)
+    isCatchallLocale: true, // the catchall locale for `en` locales
+
+    /* Custom fields */
+
+    name: "English",
+    nativeName: "English",
+  },
+  ...locales,
+].filter((l) => Boolean(l.language)) as LocaleObject[]
+
+const prerenderRouteRules = getPrerenderRouteRules(
+  i18nLocales.map((l) => l.code),
+  "en"
+)
 
 export default defineNuxtConfig({
   srcDir: "src/",
@@ -115,6 +139,7 @@ export default defineNuxtConfig({
     "/photos/**": { redirect: { to: "/image/**", statusCode: 301 } },
     "/meta-search": { redirect: { to: "/about", statusCode: 301 } },
     "/external-sources": { redirect: { to: "/about", statusCode: 301 } },
+    ...prerenderRouteRules,
   },
   /**
    * Robots.txt rules are configured here via the \@nuxtjs/robots package.
@@ -134,23 +159,7 @@ export default defineNuxtConfig({
     ],
   },
   i18n: {
-    locales: [
-      {
-        /* Nuxt i18n fields */
-
-        code: "en", // unique identifier for the locale in Vue i18n
-        dir: "ltr",
-        file: "en.json",
-        language: "en", // used for SEO purposes (html lang attribute)
-        isCatchallLocale: true, // the catchall locale for `en` locales
-
-        /* Custom fields */
-
-        name: "English",
-        nativeName: "English",
-      },
-      ...locales,
-    ].filter((l) => Boolean(l.language)) as LocaleObject[],
+    locales: i18nLocales,
     langDir: "locales",
     defaultLocale: "en",
     /**
