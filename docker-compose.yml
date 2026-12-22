@@ -46,6 +46,8 @@ services:
       - ./sample_data:/sample_data:z
     env_file:
       - docker/upstream_db/env.docker
+    environment:
+      - AIRFLOW_DB_PASSWORD
     healthcheck:
       test: "pg_isready"
 
