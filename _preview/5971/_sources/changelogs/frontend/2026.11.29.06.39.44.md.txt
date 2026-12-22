@@ -1,0 +1,8 @@
+# 2026.11.29.06.39.44
+
+## Bug Fixes
+
+- Keep search timing events for responses within the request's second
+  ([#5885](https://github.com/WordPress/openverse/pull/5885)) by @obulat
+- Stop the search result image from looping on load errors
+  ([#5891](https://github.com/WordPress/openverse/pull/5891)) by @obulat
