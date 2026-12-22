@@ -6,11 +6,6 @@ on:
   schedule:
     - cron: "1 0 * * 1" # just after midnight on Monday
 
-env:
-  ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
-  MAKE_USERNAME: ${{ secrets.MAKE_USERNAME }}
-  MAKE_PASSWORD: ${{ secrets.MAKE_PASSWORD }} # application password, not login password
-
 jobs:
   make_post:
     name: Create post on Make site
@@ -21,11 +16,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup CI env
-        uses: ./.github/actions/setup-env
-        with:
-          setup_python: false
-          install_recipe: node-install
-
       - name: Publish post
-        run: just automations/js/report
+        uses: actions/github-script@v9
+        env:
+          MAKE_USERNAME: ${{ secrets.MAKE_USERNAME }}
+          MAKE_PASSWORD: ${{ secrets.MAKE_PASSWORD }} # application password, not login password
+        with:
+          github-token: ${{ secrets.ACCESS_TOKEN }}
+          script: |
+            const { main } = await import('${{ github.workspace }}/automations/js/src/last_week_tonight.mjs')
+            await main(github, core)

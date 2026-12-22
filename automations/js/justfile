@@ -15,14 +15,6 @@ run script *args:
     #! /usr/bin/env bash
     pnpm --filter automations exec node src/{{ script }} "${@:2}"
 
-#################
-# Weekly report #
-#################
-
-# Generate and post the weekly report
-report:
-    just run last_week_tonight.mjs
-
 ##########
 # Render #
 ##########
