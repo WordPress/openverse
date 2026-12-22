@@ -24,6 +24,7 @@ import { usePageRobotsRule } from "~/composables/use-page-robots-rule"
 import { useRouteResultParams } from "~/composables/use-route-result-params"
 
 import VBone from "~/components/VSkeleton/VBone.vue"
+import VDjvuNotice from "~/components/VMediaInfo/VDjvuNotice.vue"
 import VMediaReuse from "~/components/VMediaInfo/VMediaReuse.vue"
 import VRelatedMedia from "~/components/VMediaInfo/VRelatedMedia.vue"
 import VSketchFabViewer from "~/components/VSketchFabViewer.vue"
@@ -287,6 +288,7 @@ watch(error, (err) => {
           />
         </section>
 
+        <VDjvuNotice :media="image" />
         <VMediaReuse :media="image" />
         <VMediaDetails :media="image" />
 

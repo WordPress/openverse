@@ -644,6 +644,15 @@ _{link}_ part of "The translation for English locale is incomplete. Help us get 
   "singleResult.back": "Back to results",
   "imageDetails.creator": "by {name}",
   "imageDetails.weblink": "Get this image",
+  /**
+   * Notice shown on single image result pages for DjVu files.
+   * _{link}_ part of "This DjVu file displays only the first page and likely contains additional pages available at {link}."
+   */
+  "imageDetails.djvuNotice.text": "This DjVu file displays only the first page and likely contains additional pages available at {link}.",
+  /**
+   * Fallback link text interpolated into imageDetails.djvuNotice.text when sourceName is unavailable.
+   */
+  "imageDetails.djvuNotice.fallbackSource": "the source",
   "imageDetails.information.dimensions": "Dimensions",
   "imageDetails.information.pixels": "pixels",
   "imageDetails.information.sizeInPixels": "{width} × {height} pixels",

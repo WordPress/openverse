@@ -15,6 +15,28 @@ const mediaTypeExtensions: Record<MediaType, string[]> = {
 }
 
 const matchers = [/jpe?g$/i, /tiff?$/i, /mp32?$/i]
+const DJVU_FILETYPE_RE = /^(image\/(?:vnd\.|x[.-])?)?djvu$/i
+
+/**
+ * Determine whether a media item is a DjVu file from its normalized filetype
+ * (including MIME variants like `image/vnd.djvu`) or `.djvu` URL extension.
+ */
+export const isDjvuMedia = (
+  media: Pick<Media, "filetype" | "url">
+): boolean => {
+  const normalizedType = media.filetype?.trim()
+  if (normalizedType && DJVU_FILETYPE_RE.test(normalizedType)) {
+    return true
+  }
+  if (!media.url) {
+    return false
+  }
+  try {
+    return new URL(media.url).pathname.toLowerCase().endsWith(".djvu")
+  } catch {
+    return /\.djvu(?:$|[?#])/i.test(media.url)
+  }
+}
 
 /**
  * Compares the filetypes, taking into account different versions of the same
