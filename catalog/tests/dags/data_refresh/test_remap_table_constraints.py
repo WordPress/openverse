@@ -1,14 +1,18 @@
 from textwrap import dedent
 from unittest import mock
 
+import psycopg2
 import pytest
 
+from common.sql import run_sql
+from data_refresh import queries
 from data_refresh.remap_table_constraints import (
     ConstraintInfo,
     fetch_all_constraints,
     generate_constraints_for_table,
 )
 from tests.conftest import xcom_round_trip
+from tests.test_utils import sql
 
 
 # Constraint that does not apply to or reference the table_name table
@@ -152,3 +156,45 @@ def test_constraints_survive_xcom():
         temp_table_name="temp_import_audio",
     )
     assert actual
+
+
+@pytest.fixture
+def related_tables(identifier):
+    media = f"media_{identifier}"
+    referencing = f"referencing_{identifier}"
+    unrelated = f"unrelated_{identifier}"
+    drop = f"DROP TABLE IF EXISTS {referencing}, {unrelated}, {media}"
+
+    conn = psycopg2.connect(sql.POSTGRES_TEST_URI)
+    cur = conn.cursor()
+    cur.execute(drop)
+    cur.execute(f"CREATE TABLE {media} (id integer PRIMARY KEY CHECK (id > 0))")
+    cur.execute(f"CREATE TABLE {referencing} (media_id integer REFERENCES {media}(id))")
+    cur.execute(f"CREATE TABLE {unrelated} (id integer PRIMARY KEY CHECK (id > 0))")
+    conn.commit()
+
+    yield media, referencing
+
+    cur.execute(drop)
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def test_select_constraints_query_ignores_other_tables(related_tables):
+    # Reading other tables' constraints races with the refreshes of those tables:
+    # `pg_get_constraintdef` returns NULL for a constraint dropped mid-query.
+    media, referencing = related_tables
+
+    constraints = run_sql.function(
+        postgres_conn_id=sql.POSTGRES_CONN_ID,
+        sql_template=queries.SELECT_ALL_CONSTRAINTS_QUERY,
+        handler=fetch_all_constraints,
+        table_name=media,
+    )
+
+    assert sorted(constraint["name"] for constraint in constraints) == [
+        f"{media}_id_check",
+        f"{media}_pkey",
+        f"{referencing}_media_id_fkey",
+    ]
