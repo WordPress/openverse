@@ -3,6 +3,7 @@ from unittest import mock
 import pook
 import pytest
 from asgiref.sync import async_to_sync
+from structlog.testing import capture_logs
 
 from api.controllers.elasticsearch import related
 from api.controllers.search_controller import (
@@ -106,11 +107,15 @@ def test_related_media(
         .mock
     )
 
-    results = async_to_sync(related.related_media)(
-        uuid=image.identifier,
-        index=image_media_type_config.origin_index,
-        filter_dead=True,
-    )
+    with capture_logs() as logs:
+        results = async_to_sync(related.related_media)(
+            uuid=image.identifier,
+            index=image_media_type_config.origin_index,
+            filter_dead=True,
+        )
     assert len(results) == 10
+    assert [
+        log["es_query"] for log in logs if log["event"] == "Performed ES query"
+    ] == ["related_media_item", "related_media"]
     assert wrapped_related_results.call_count == 1
     assert mock_related.total_matches == 1
