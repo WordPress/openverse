@@ -437,13 +437,16 @@ jobs:
           just env
           just ingestion_server/test-local
 
+      # `always()` also covers a job cancelled by its timeout, as when a service
+      # hangs. `success() || failure()` skips the step then.
       - name: Print ingestion-server test logs
+        if: always()
         run: |
           just ingestion_server/test-logs > ingestion_server/test/ingestion_logs.txt
           cat ingestion_server/test/ingestion_logs.txt
 
       - name: Upload ingestion test logs
-        if: success() || failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ing_logs
@@ -524,14 +527,16 @@ jobs:
       - name: Run API tests
         run: just api/test-ci
 
+      # `always()` also covers a job cancelled by its timeout, as when a service
+      # hangs. `success() || failure()` skips the step then.
       - name: Print API test logs
-        if: success() || failure()
+        if: always()
         run: |
           just logs > api_logs
           cat api_logs
 
       - name: Upload API test logs
-        if: success() || failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: api_logs
