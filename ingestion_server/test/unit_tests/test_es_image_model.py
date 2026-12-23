@@ -27,6 +27,55 @@ class TestImage:
         assert jpg.extension == "jpg"
 
     @staticmethod
+    def test_extension_normalizes_and_validates():
+        # Valid image extensions (case-insensitive, query params, equivalents)
+        assert (
+            create_mock_image({"url": "https://example.com/image.Jpeg"}).extension
+            == "jpg"
+        )
+        assert (
+            create_mock_image({"url": "https://example.com/image.tif"}).extension
+            == "tiff"
+        )
+        assert (
+            create_mock_image(
+                {"url": "https://example.com/photo.png?size=large"}
+            ).extension
+            == "png"
+        )
+        assert (
+            create_mock_image({"url": "https://example.com/scan.djvu"}).extension
+            == "djvu"
+        )
+        assert (
+            create_mock_image({"url": "https://example.com/anim.apng"}).extension
+            == "apng"
+        )
+
+        # Invalid / non-image extensions should return None
+        finna_url = (
+            "https://api.finna.fi/Cover/Show"
+            "?source=Solr&id=museovirasto.29DCD690139EB1533A720EAB205C708"
+            "&index=0&size=large"
+        )
+        assert create_mock_image({"url": finna_url}).extension is None
+        assert (
+            create_mock_image({"url": "https://example.com/test.jpg.image"}).extension
+            is None
+        )
+        assert (
+            create_mock_image({"url": "https://example.com/doc.pdf"}).extension is None
+        )
+        assert (
+            create_mock_image({"url": "https://example.com/audio.mp3"}).extension
+            is None
+        )
+        assert (
+            create_mock_image({"url": "https://example.com/test.xyz"}).extension is None
+        )
+        assert create_mock_image({"url": ""}).extension is None
+
+    @staticmethod
     def test_mature_metadata():
         # Received upstream indication the work is mature
         meta = {"mature": True}

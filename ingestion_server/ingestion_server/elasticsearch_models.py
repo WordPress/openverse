@@ -10,6 +10,7 @@ from enum import Enum, auto
 from elasticsearch_dsl import Document, Field, Integer
 
 from ingestion_server.authority import get_authority_boost
+from ingestion_server.utils.extensions import extract_image_extension
 
 
 class RankFeature(Field):
@@ -266,16 +267,12 @@ class Image(Media):
     @staticmethod
     def get_extension(url):
         """
-        Get the extension from the last segment of the URL separated by a dot.
+        Get a validated image extension from the media URL.
 
         TODO: Use the `filetype` field once the following issue is completed:
         https://github.com/WordPress/openverse-catalog/issues/536
         """
-        extension = url.split(".")[-1].lower()
-        if not extension or "/" in extension:
-            return None
-        else:
-            return extension
+        return extract_image_extension(url)
 
     @staticmethod
     def get_size(height, width):
