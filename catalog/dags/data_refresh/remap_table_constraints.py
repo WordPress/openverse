@@ -215,6 +215,7 @@ def remap_table_constraints_to_table(
         sql_template=queries.SELECT_ALL_CONSTRAINTS_QUERY,
         handler=fetch_all_constraints,
         map_index_template=table_name,
+        table_name=table_name,
     )
 
     # Generate SQL for remapping constraints from the table to the temp_table

@@ -89,6 +89,9 @@ SELECT_TABLE_INDICES_QUERY = (
     "SELECT indexdef FROM pg_indexes WHERE tablename='{table_name}';"
 )
 
+# Only read constraints on the table or referencing it. Other tables may be in a
+# refresh of their own, and `pg_get_constraintdef` returns NULL for a constraint
+# which is dropped while the query runs.
 SELECT_ALL_CONSTRAINTS_QUERY = dedent(
     """
     SELECT conrelid::regclass AS table, conname, pg_get_constraintdef(c.oid)
@@ -96,6 +99,7 @@ SELECT_ALL_CONSTRAINTS_QUERY = dedent(
     JOIN pg_namespace AS n
     ON n.oid = c.connamespace
     AND n.nspname = 'public'
+    WHERE '{table_name}'::regclass IN (conrelid, confrelid)
     ORDER BY conrelid::regclass::text, contype DESC;
     """
 )
