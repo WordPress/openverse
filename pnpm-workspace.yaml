@@ -48,3 +48,5 @@ minimumReleaseAgeExclude:
   - minimatch@11.0.10
   # Renovate security update: vite@8.3.7
   - vite@8.3.7
+  # Renovate security update: axios@1.21.0
+  - axios@1.21.0
