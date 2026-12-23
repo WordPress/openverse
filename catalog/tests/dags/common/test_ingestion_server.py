@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 import requests
-from airflow.sdk import DAG
+from airflow.sdk import DAG, XComArg
 from airflow.sdk.exceptions import AirflowSkipException
 from airflow.sdk.timezone import datetime
 
@@ -81,3 +81,33 @@ def test_index_readiness_check(
         mock_session_send.return_value = r
 
         assert sensor.poke(context={}) is expected
+
+
+def test_wait_for_task_resolves_trigger_output_and_xcom_arg():
+    with DAG(
+        dag_id="test_wait_for_task_dag", schedule=None, start_date=TEST_START_DATE
+    ):
+        trigger = ingestion_server.trigger_task(action="refresh", model="image")
+        waiter_from_op = ingestion_server.wait_for_task(
+            action="refresh",
+            task_trigger=trigger,
+            timeout=timedelta(minutes=5),
+        )
+        custom_xcom = XComArg(trigger, key="status_url")
+        waiter_from_xcom = ingestion_server.wait_for_task(
+            action="refresh_xcom",
+            task_trigger=custom_xcom,
+            timeout=timedelta(minutes=5),
+        )
+
+    ti = mock.MagicMock()
+    ti.xcom_pull.side_effect = lambda task_ids=None, key="return_value", **kwargs: (
+        f"{task_ids}:{key}"
+    )
+    context = {"ti": ti, "task_instance": ti}
+
+    waiter_from_op.render_template_fields(context)
+    waiter_from_xcom.render_template_fields(context)
+
+    assert waiter_from_op.endpoint == f"{trigger.task_id}:return_value"
+    assert waiter_from_xcom.endpoint == f"{trigger.task_id}:status_url"

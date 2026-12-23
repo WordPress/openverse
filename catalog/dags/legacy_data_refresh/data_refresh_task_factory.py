@@ -59,7 +59,6 @@ from common.constants import (
     DATA_REFRESH_POOL,
     IMAGE,
     OPENLEDGER_API_CONN_ID,
-    XCOM_PULL_TEMPLATE,
 )
 from common.sensors.constants import PRODUCTION_ES_CONCURRENCY_TAG
 from common.sensors.single_run_external_dags_sensor import SingleRunExternalDAGsSensor
@@ -265,9 +264,7 @@ def create_data_refresh_task_group(
             action="DELETE_INDEX",
             model=data_refresh.media_type,
             data={
-                "index_suffix": XCOM_PULL_TEMPLATE.format(
-                    get_current_index.task_id, "return_value"
-                ),
+                "index_suffix": get_current_index.output,
             },
             trigger_rule=TriggerRule.NONE_FAILED,
         )

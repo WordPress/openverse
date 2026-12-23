@@ -399,3 +399,68 @@ def test_daily_runs_cover_the_previous_day():
 
     assert run.logical_date == pendulum.datetime(2026, 1, 1)
     assert run.data_interval.end == pendulum.datetime(2026, 1, 2)
+
+
+def test_provider_dag_resolves_xcom_arg_inputs():
+    dag = provider_dag_factory.create_provider_api_workflow_dag(
+        ProviderWorkflow(
+            ingester_class=MockImageOnlyProviderDataIngester,
+            dated=False,
+            start_date=pendulum.datetime(2026, 1, 1),
+        )
+    )
+    ti = mock.MagicMock()
+    ti.xcom_pull.side_effect = lambda task_ids=None, key="return_value", **kwargs: (
+        f"{task_ids}:{key}"
+    )
+    context = {
+        "dag": dag,
+        "dag_run": mock.MagicMock(
+            logical_date=pendulum.datetime(2026, 1, 2, 3, 4, 5),
+            data_interval_start=pendulum.datetime(2026, 1, 2),
+            data_interval_end=pendulum.datetime(2026, 1, 2),
+        ),
+        "data_interval_start": pendulum.datetime(2026, 1, 2),
+        "data_interval_end": pendulum.datetime(2026, 1, 2),
+        "logical_date": pendulum.datetime(2026, 1, 2, 3, 4, 5),
+        "ti": ti,
+        "task_instance": ti,
+    }
+
+    for task_id in [
+        "ingest_data.load_image_data.copy_to_s3",
+        "ingest_data.load_image_data.load_from_s3",
+        "ingest_data.load_image_data.upsert_data",
+        "report_load_completion",
+    ]:
+        task = dag.get_task(task_id)
+        task.render_template_fields(context | {"task": task})
+
+    assert (
+        dag.get_task("ingest_data.load_image_data.copy_to_s3").op_kwargs[
+            "tsv_file_path"
+        ]
+        == "ingest_data.pull_image_data:image_tsv"
+    )
+    assert (
+        dag.get_task("ingest_data.load_image_data.load_from_s3").op_kwargs["s3_key"]
+        == "ingest_data.load_image_data.copy_to_s3:s3_key"
+    )
+    upsert_kwargs = dag.get_task("ingest_data.load_image_data.upsert_data").op_kwargs
+    assert (
+        upsert_kwargs["tsv_version"]
+        == "ingest_data.load_image_data.copy_to_s3:tsv_version"
+    )
+    assert (
+        upsert_kwargs["loaded_count"]
+        == "ingest_data.load_image_data.load_from_s3:return_value"
+    )
+    assert (
+        upsert_kwargs["duplicates_count"]
+        == "ingest_data.load_image_data.clean_data:return_value"
+    )
+    report_kwargs = dag.get_task("report_load_completion").op_kwargs
+    assert report_kwargs["duration"] == "ingest_data.pull_image_data:duration"
+    assert report_kwargs["record_counts_by_media_type"] == {
+        "image": "ingest_data.load_image_data.upsert_data:return_value"
+    }

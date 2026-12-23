@@ -6,14 +6,13 @@ from urllib.parse import urlparse
 
 from airflow.providers.http.operators.http import HttpOperator
 from airflow.providers.http.sensors.http import HttpSensor
-from airflow.sdk import TriggerRule, task
+from airflow.sdk import TriggerRule, XComArg, task
 from airflow.sdk.exceptions import AirflowSkipException
 from requests import Response
 
 from common.constants import (
     ES_PROD_HTTP_CONN_ID,
     REFRESH_POKE_INTERVAL,
-    XCOM_PULL_TEMPLATE,
 )
 
 
@@ -131,16 +130,19 @@ def trigger_task(
 
 def wait_for_task(
     action: str,
-    task_trigger: HttpOperator,
+    task_trigger: HttpOperator | XComArg,
     timeout: timedelta,
     poke_interval: int = REFRESH_POKE_INTERVAL,
     http_conn_id: str = "data_refresh",
     trigger_rule: TriggerRule = TriggerRule.ALL_SUCCESS,
 ) -> HttpSensor:
+    endpoint = (
+        task_trigger if isinstance(task_trigger, XComArg) else task_trigger.output
+    )
     return HttpSensor(
         task_id=f"wait_for_{action.lower()}",
         http_conn_id=http_conn_id,
-        endpoint=XCOM_PULL_TEMPLATE.format(task_trigger.task_id, "return_value"),
+        endpoint=endpoint,
         method="GET",
         response_check=response_check_wait_for_completion,
         mode="reschedule",

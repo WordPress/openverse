@@ -22,7 +22,6 @@ from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import TaskGroup, TriggerRule
 
 from common import ingestion_server
-from common.constants import XCOM_PULL_TEMPLATE
 from legacy_data_refresh.data_refresh_types import DataRefresh
 
 
@@ -128,9 +127,7 @@ def create_filtered_index_creation_task_groups(
             action="DELETE_INDEX",
             model=data_refresh.media_type,
             data={
-                "index_suffix": XCOM_PULL_TEMPLATE.format(
-                    get_current_index_if_exists.task_id, "return_value"
-                ),
+                "index_suffix": get_current_index_if_exists.output,
             },
         )
 

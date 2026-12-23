@@ -27,7 +27,6 @@ DAG_DEFAULT_ARGS = {
     "execution_timeout": timedelta(hours=1),
     "on_failure_callback": slack.on_failure_callback,
 }
-XCOM_PULL_TEMPLATE = "{{{{ ti.xcom_pull(task_ids='{}', key='{}') }}}}"
 
 # Runs triggered without a logical date have no `logical_date`, `ds`, `ts_nodash` or
 # data interval in the template context, so templates use the time the run was

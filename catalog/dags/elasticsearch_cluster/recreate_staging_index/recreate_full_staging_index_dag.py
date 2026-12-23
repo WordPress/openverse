@@ -50,7 +50,6 @@ from common.constants import (
     DAG_DEFAULT_ARGS,
     MEDIA_TYPES,
     RUN_DATE,
-    XCOM_PULL_TEMPLATE,
 )
 from common.sensors.constants import (
     STAGING_DB_CONCURRENCY_TAG,
@@ -155,9 +154,7 @@ def recreate_full_staging_index():
 
     check_if_should_delete_index = should_delete_index(
         should_delete="{{ params.delete_old_index }}",
-        old_index=XCOM_PULL_TEMPLATE.format(
-            get_current_index_if_exists.task_id, "return_value"
-        ),
+        old_index=get_current_index_if_exists.output,
     )
 
     # Branch only reached if check_if_should_delete_index is True.
@@ -167,9 +164,7 @@ def recreate_full_staging_index():
         action="DELETE_INDEX",
         model="{{ params.media_type }}",
         data={
-            "index_suffix": XCOM_PULL_TEMPLATE.format(
-                get_current_index_if_exists.task_id, "return_value"
-            ),
+            "index_suffix": get_current_index_if_exists.output,
         },
         http_conn_id="staging_data_refresh",
     )
