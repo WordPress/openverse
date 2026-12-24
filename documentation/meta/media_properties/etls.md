@@ -220,7 +220,7 @@ Serializations can be found
 The frontend also modifies results before displaying them to a user. This
 includes generating attributions in multiple formats. The full attribution
 generation code
-[can be found in `attribution-html.ts`](https://github.com/WordPress/openverse/tree/main/frontend/src/utils/attribution-html.ts).
+[can be found in `attribution-html.ts`](https://github.com/WordPress/openverse/tree/main/frontend/shared/utils/attribution-html.ts).
 
 ## Proposed
 

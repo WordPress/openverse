@@ -14,6 +14,6 @@ only show their additional fields.
 
 Some types in the "Type" column may refer to interfaces or types defined in the
 frontend codebase. In such cases it is advised to refer to the source file
-[/frontend/src/types/media.ts](https://github.com/WordPress/openverse/blob/main/frontend/src/types/media.ts)
+[/frontend/shared/types/media.ts](https://github.com/WordPress/openverse/blob/main/frontend/shared/types/media.ts)
 and trace the source of the type definitions. Such types are italicised for
 clarity.

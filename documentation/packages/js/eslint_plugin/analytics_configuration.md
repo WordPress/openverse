@@ -3,7 +3,7 @@
 Ensures a correct Openverse analytics event name and payload configuration.
 
 The rule concerns the configuration of
-[the `Events` type](https://github.com/WordPress/openverse/blob/HEAD/frontend/src/types/analytics.ts#L16)
+[the `Events` type](https://github.com/WordPress/openverse/blob/HEAD/frontend/shared/types/analytics.ts#L63)
 and uses information derived from the behaviour of
 [the `useAnalytics` composable](https://github.com/WordPress/openverse/blob/HEAD/frontend/src/composables/use-analytics.ts).
 Specifically, the recommended rule configuration depends on the list of default
