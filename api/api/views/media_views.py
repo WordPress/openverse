@@ -1,13 +1,14 @@
 from django.conf import settings
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, Throttled
 from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
 import structlog
 from adrf.generics import GenericAPIView as AsyncAPIView
 from adrf.viewsets import ViewSetMixin as AsyncViewSetMixin
+from asgiref.sync import sync_to_async
 
 from api.constants.media_types import MediaType
 from api.controllers import search_controller
@@ -33,12 +34,6 @@ MediaListRequestSerializer = (
     media_serializers.PaginatedRequestSerializer
     | media_serializers.MediaSearchRequestSerializer
 )
-
-
-class InvalidSource(APIException):
-    status_code = 400
-    default_detail = "Invalid source."
-    default_code = "invalid_source"
 
 
 class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
@@ -84,19 +79,57 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
             )
         )
 
+    def throttled(self, request, wait):
+        if request.auth:
+            super().throttled(request, wait)
+
+        raise Throttled(
+            wait,
+            "Request was throttled. Please register with our API and respect the rate "
+            f"limits. See {settings.CANONICAL_ORIGIN}/v1/#tag/auth for how to register.",
+        )
+
     def get_serializer_context(self):
         context = super().get_serializer_context()
         req_serializer = self._get_request_serializer(self.request)
         context.update({"validated_data": req_serializer.validated_data})
         return context
 
-    def _get_request_serializer(self, request):
-        req_serializer = self.query_serializer_class(
-            data=request.query_params,
-            context={"request": request, "media_type": self.media_type},
-        )
-        req_serializer.is_valid(raise_exception=True)
+    def _get_request_serializer(self, request, lookup_context=None):
+        if (req_serializer := getattr(self, "_request_serializer", None)) is None:
+            req_serializer = self.query_serializer_class(
+                data=request.query_params,
+                context={"request": request, "media_type": self.media_type}
+                | (lookup_context or {}),
+            )
+            req_serializer.is_valid(raise_exception=True)
+            self._request_serializer = req_serializer
         return req_serializer
+
+    async def _aget_request_serializer(self, request):
+        """
+        Validate the query parameters on the event loop.
+
+        Async actions must call this before anything that gets the serializer
+        context: the validators need data from Redis and Elasticsearch, which
+        is awaited here, as they cannot look it up on the event loop.
+        """
+
+        lookup_context = await self.query_serializer_class.aget_lookup_context(
+            request.query_params, self.media_type, request
+        )
+        return self._get_request_serializer(request, lookup_context)
+
+    @staticmethod
+    async def _aget_data(serializer):
+        """
+        Serialize in one thread hop rather than adrf's one per field.
+
+        Representations can query the database, such as the audio set of an
+        audio track.
+        """
+
+        return await sync_to_async(lambda: serializer.data)()
 
     def get_db_results(
         self,
@@ -136,27 +169,20 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
 
     # Standard actions
 
-    def retrieve(self, request, *_, **__):
-        instance = self.get_object()
-        search_context = SearchContext.build(
-            [str(instance.identifier)], self.default_index
+    async def retrieve(self, request, *_, **__):
+        await self._aget_request_serializer(request)
+        instance = await self.aget_object()
+        search_context = (
+            await SearchContext.build([str(instance.identifier)], self.default_index)
         ).asdict()
         serializer_context = search_context | self.get_serializer_context()
         serializer = self.get_serializer(instance, context=serializer_context)
 
-        return Response(serializer.data)
+        return Response(await self._aget_data(serializer))
 
-    def list(self, request, *_, **__):
-        params = self._get_request_serializer(request)
-        return self.get_media_results(request, params)
-
-    def _validate_source(self, source):
-        valid_sources = search_controller.get_sources(self.media_type)
-        if source not in valid_sources:
-            valid_string = ", ".join([f"'{k}'" for k in valid_sources.keys()])
-            raise InvalidSource(
-                detail=f"Invalid source '{source}'. Valid sources are: {valid_string}.",
-            )
+    async def list(self, request, *_, **__):
+        params = await self._aget_request_serializer(request)
+        return await self.get_media_results(request, params)
 
     def include_addons(self, serializer):
         """
@@ -172,7 +198,7 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
 
         return False
 
-    def get_media_results(
+    async def get_media_results(
         self,
         request,
         params: MediaListRequestSerializer,
@@ -199,7 +225,7 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
                 num_pages,
                 num_results,
                 search_context,
-            ) = search_controller.query_media(
+            ) = await search_controller.query_media(
                 params,
                 search_index,
                 exact_index,
@@ -214,7 +240,9 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
             raise APIException(getattr(e, "message", str(e)))
 
         include_addons = self.include_addons(params)
-        results, addons = self.get_db_results(results, include_addons)
+        results, addons = await sync_to_async(self.get_db_results)(
+            results, include_addons
+        )
         serializer_context = (
             search_context
             | self.get_serializer_context()
@@ -222,13 +250,27 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
         )
 
         serializer = self.get_serializer(results, many=True, context=serializer_context)
-        return self.get_paginated_response(serializer.data)
+        return self.get_paginated_response(await self._aget_data(serializer))
 
     # Extra actions
 
-    @action(detail=False, serializer_class=SourceSerializer, pagination_class=None)
-    def stats(self, *_, **__):
-        source_counts = search_controller.get_sources(self.default_index)
+    # drf-spectacular's ``extend_schema_view`` wraps inherited view methods in a
+    # sync function, which adrf then runs in a thread without awaiting the
+    # coroutine. Subclasses must therefore override each async view method,
+    # applying these decorators to the extra actions, as they do for
+    # ``thumbnail``. Each call makes a new ``action``: drf-spectacular stores
+    # the schema in the ``kwargs`` that ``action`` gives the method, so a shared
+    # one would give both media types the docs of the last one decorated.
+
+    @staticmethod
+    def stats_action(func):
+        return action(
+            detail=False, serializer_class=SourceSerializer, pagination_class=None
+        )(func)
+
+    async def stats(self, request, *_, **__):
+        await self._aget_request_serializer(request)
+        source_counts = await search_controller.get_sources(self.default_index)
         context = self.get_serializer_context() | {
             "source_counts": source_counts,
         }
@@ -237,12 +279,16 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
             media_type=self.default_index, filter_content=False
         )
         serializer = self.get_serializer(sources, many=True, context=context)
-        return Response(serializer.data)
+        return Response(await self._aget_data(serializer))
 
-    @action(detail=True)
-    def related(self, request, identifier=None, *_, **__):
+    @staticmethod
+    def related_action(func):
+        return action(detail=True)(func)
+
+    async def related(self, request, identifier=None, *_, **__):
+        await self._aget_request_serializer(request)
         try:
-            results = related_media(
+            results = await related_media(
                 uuid=identifier,
                 index=self.default_index,
                 filter_dead=settings.FILTER_DEAD_LINKS_BY_DEFAULT,
@@ -260,10 +306,10 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
 
         serializer_context = self.get_serializer_context()
 
-        results, _ = self.get_db_results(results)
+        results, _ = await sync_to_async(self.get_db_results)(results)
 
         serializer = self.get_serializer(results, many=True, context=serializer_context)
-        return self.get_paginated_response(serializer.data)
+        return self.get_paginated_response(await self._aget_data(serializer))
 
     def report(self, request, identifier):
         serializer = self.get_serializer(data=request.data | {"identifier": identifier})
@@ -290,6 +336,7 @@ class MediaViewSet(AsyncViewSetMixin, AsyncAPIView, ReadOnlyModelViewSet):
     )
 
     async def thumbnail(self, request):
+        await self._aget_request_serializer(request)
         serializer = self.get_serializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
 

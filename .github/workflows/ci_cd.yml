@@ -79,6 +79,8 @@ jobs:
     outputs:
       do_build: ${{ steps.set-matrix.outputs.do_build }}
       build_matrix: ${{ steps.set-matrix.outputs.build_matrix }}
+      do_build_frontend: ${{ steps.set-matrix.outputs.do_build_frontend }}
+      build_frontend_matrix: ${{ steps.set-matrix.outputs.build_frontend_matrix }}
       do_publish: ${{ steps.set-matrix.outputs.do_publish }}
       publish_matrix: ${{ steps.set-matrix.outputs.publish_matrix }}
     needs:
@@ -158,7 +160,7 @@ jobs:
       - lint
       - determine-images
 
-    steps:
+    steps: &build-image-steps
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -226,6 +228,22 @@ jobs:
         run: |
           echo '${{ matrix.image }} artifact ID is ${{ steps.upload-img.outputs.artifact-id }}'
 
+  # The frontend image takes the longest to build and no tests use it, so it has
+  # its own job to not hold up the tests that wait for `build-images`.
+  build-frontend-images:
+    name: Build frontend Docker images
+    if: needs.determine-images.outputs.do_build_frontend == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.determine-images.outputs.build_frontend_matrix) }}
+    needs:
+      - get-image-tag
+      - lint
+      - determine-images
+
+    steps: *build-image-steps
+
   ###########
   # Catalog #
   ###########
@@ -257,7 +275,6 @@ jobs:
       - name: Load Docker images
         uses: ./.github/actions/load-img
         with:
-          run_id: ${{ github.run_id }}
           setup_images: upstream_db
 
       # Sets build args specifying versions needed to build Docker image.
@@ -305,15 +322,15 @@ jobs:
       - name: Setup CI env
         uses: ./.github/actions/setup-env
         with:
-          setup_python: true
-          # Node.js is not needed to run the tests.
+          setup_python: false
+          # Python is not needed to generate the documentation.
           setup_nodejs: false
+          # The runner's own Node.js is enough to run Prettier.
           install_recipe: ""
 
       - name: Load Docker images
         uses: ./.github/actions/load-img
         with:
-          run_id: ${{ github.run_id }}
           setup_images: upstream_db catalog
 
       - name: Check generated documentation
@@ -354,7 +371,6 @@ jobs:
       - name: Load Docker images
         uses: ./.github/actions/load-img
         with:
-          run_id: ${{ github.run_id }}
           setup_images: upstream_db
 
       # Sets build args specifying versions needed to build Docker image.
@@ -414,7 +430,6 @@ jobs:
       - name: Load Docker images
         uses: ./.github/actions/load-img
         with:
-          run_id: ${{ github.run_id }}
           setup_images: upstream_db ingestion_server
 
       - name: Run ingestion-server tests
@@ -467,14 +482,19 @@ jobs:
       - name: Load Docker images
         uses: ./.github/actions/load-img
         with:
-          run_id: ${{ github.run_id }}
-          setup_images: upstream_db ingestion_server catalog
+          setup_images: upstream_db ingestion_server catalog_indexer_worker catalog
 
       # Sets build args specifying versions needed to build Docker image.
       - name: Prepare build args
         id: prepare-build-args
         run: |
           just versions | tee "$GITHUB_OUTPUT"
+
+      # Runs in the background while the API image is built. If it fails or isn't
+      # done in time, Compose pulls the missing images when starting the API.
+      - name: Start pulling service images
+        run: |
+          COMPOSE_PROFILES=api nohup just dc pull --quiet --ignore-buildable &> /tmp/pull.log &
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -486,7 +506,9 @@ jobs:
           target: api
           push: false
           load: true
-          tags: openverse-api
+          # Must match the image name in `api/compose.yml`, or Compose builds the
+          # image again.
+          tags: openverse-api:${{ steps.prepare-build-args.outputs.api_uv_hash }}
           cache-from: type=gha,scope=api_dev
           cache-to: type=gha,scope=api_dev
           build-contexts: packages=./packages/python
@@ -495,9 +517,6 @@ jobs:
             API_PY_VERSION=${{ steps.prepare-build-args.outputs.api_py_version }}
             OV_UV_VERSION=${{ steps.prepare-build-args.outputs.ov_uv_version }}
             UV_SYNC_ARGS=
-
-      - name: Start Catalog
-        run: just catalog/up
 
       - name: Start API, ingest and index test data
         run: just api/init
@@ -564,8 +583,12 @@ jobs:
       - name: Load Docker images
         uses: ./.github/actions/load-img
         with:
-          run_id: ${{ github.run_id }}
-          setup_images: upstream_db ingestion_server api
+          setup_images: upstream_db ingestion_server catalog_indexer_worker api
+
+      # Compose looks for the image under this name, see `api/compose.yml`, and
+      # builds it if it's missing.
+      - name: Tag API image for Compose
+        run: docker tag openverse-api "openverse-api:$(just api/uv-hash)"
 
       - name: Run check recipe
         run: just ${{ matrix.recipe }}
@@ -911,15 +934,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Copy pnpm-lock.yaml
+        run: cp pnpm-lock.yaml frontend/
+
+      # Runs in the background while the dependencies are installed. If it fails
+      # or isn't done in time, the test script builds what's missing.
+      - name: Start building the Playwright container
+        working-directory: frontend
+        run: |
+          PLAYWRIGHT_VERSION="$(jq -r '.devDependencies["@playwright/test"]' package.json)"
+          export PLAYWRIGHT_VERSION
+          nohup docker compose -f docker-compose.playwright.yml build &> /tmp/playwright-build.log &
+
       - name: Setup CI env
         uses: ./.github/actions/setup-env
         with:
           setup_python: false
           install_recipe: node-install
           locales: "test"
-
-      - name: Copy pnpm-lock.yaml
-        run: cp pnpm-lock.yaml frontend/
 
       - name: Run Playwright tests
         run: just frontend/run ${{ matrix.script }} --workers=2
@@ -1253,6 +1285,7 @@ jobs:
       - determine-images
       - get-image-tag
       - build-images
+      - build-frontend-images
       - test-ing # test for ingestion server
       - test-api # test for API
       - test-cat # test for catalog
@@ -1278,7 +1311,6 @@ jobs:
       - name: Load Docker image `${{ matrix.image }}`
         uses: ./.github/actions/load-img
         with:
-          run_id: ${{ github.run_id }}
           setup_images: ${{ matrix.image }}
 
       - name: Load and tag image `${{ matrix.image }}` (latest & sha)

@@ -1,12 +1,43 @@
 import abc
+from ipaddress import ip_address
 
+from django.conf import settings
 from rest_framework.throttling import SimpleRateThrottle as BaseSimpleRateThrottle
 
 import structlog
 from redis.exceptions import ConnectionError
 
+from api.constants.media_types import IMAGE_TYPE
+
 
 logger = structlog.get_logger(__name__)
+
+# The block editor searches without a token and always sends these filters:
+# https://github.com/WordPress/gutenberg/blob/trunk/packages/editor/src/components/media-categories/index.ts
+BLOCK_EDITOR_FILTERS = {
+    "mature": "false",
+    "excluded_source": "flickr,inaturalist,wikimedia",
+    "license": "pdm,cc0",
+}
+BLOCK_EDITOR_PARAMS = {*BLOCK_EDITOR_FILTERS, "q", "page_size"}
+
+
+def is_block_editor_search(request, view):
+    """
+    Check whether a search looks like it came from the WordPress block editor.
+
+    Browsers send an ``Origin`` header with the editor's requests. Scripts usually
+    don't, but they can copy it along with the parameters, so these searches still
+    need the limits per IP address.
+    """
+
+    params = request.query_params
+    return (
+        getattr(view, "media_type", None) == IMAGE_TYPE
+        and "Origin" in request.headers
+        and params.keys() <= BLOCK_EDITOR_PARAMS
+        and all(params.get(key) == val for key, val in BLOCK_EDITOR_FILTERS.items())
+    )
 
 
 class SimpleRateThrottle(BaseSimpleRateThrottle, metaclass=abc.ABCMeta):
@@ -97,6 +128,49 @@ class BurstRateThrottle(AbstractAnonRateThrottle):
 
 class SustainedRateThrottle(AbstractAnonRateThrottle):
     scope = "anon_sustained"
+
+
+class AnonSearchRateThrottle(SimpleRateThrottle):
+    """
+    Allows each IP address a few anonymous searches, enough to try out the API.
+
+    Block editor searches don't count. The ``Referrer`` header is ignored because
+    any client can set it.
+    """
+
+    scope = "anon_search"
+
+    def get_cache_key(self, request, view):
+        # adrf's viewsets don't set ``action``
+        action = getattr(view, "action_map", {}).get(request.method.lower())
+        if action != "list" or self.has_valid_token(request):
+            return None
+
+        if is_block_editor_search(request, view):
+            return None
+
+        return super().get_cache_key(request, view)
+
+
+class SharedNetworkSearchRateThrottle(AnonSearchRateThrottle):
+    """Counts all anonymous searches from a shared network together."""
+
+    scope = "anon_shared_network"
+
+    def get_cache_key(self, request, view):
+        if super().get_cache_key(request, view) is None:
+            return None
+
+        try:
+            address = ip_address(self.get_ident(request))
+        except ValueError:
+            return None
+
+        for network in settings.THROTTLE_SHARED_NETWORKS:
+            if address in network:
+                return self.cache_format % {"scope": self.scope, "ident": network}
+
+        return None
 
 
 class HealthcheckAnonRateThrottle(AbstractAnonRateThrottle):

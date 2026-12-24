@@ -7,6 +7,7 @@ This module contains the Airflow tasks used for orchestrating the reindexing of 
 import functools
 import logging
 import math
+import time
 from textwrap import dedent
 from urllib.parse import urlparse
 
@@ -18,6 +19,7 @@ from airflow.sdk import PokeReturnValue, TriggerRule, task, task_group
 from airflow.sdk.exceptions import AirflowSkipException
 from requests import Response
 from requests.adapters import HTTPAdapter
+from urllib3.exceptions import ConnectTimeoutError
 from urllib3.util import Retry
 
 from common import elasticsearch as es
@@ -34,6 +36,8 @@ from data_refresh.constants import (
     INDEXER_WORKER_CONNECT_RETRY_DELAY,
     INDEXER_WORKER_COUNTS,
     INDEXER_WORKER_PORT,
+    INDEXER_WORKER_REPLACEMENT_POLL_INTERVAL,
+    INDEXER_WORKER_REPLACEMENT_TIMEOUT,
     INDEXER_WORKER_REQUEST_TIMEOUT,
     WAIT_FOR_REINDEXING_RETRIES,
     WAIT_FOR_REINDEXING_RETRY_DELAY,
@@ -159,6 +163,14 @@ def create_worker(
     if environment != PRODUCTION:
         raise AirflowSkipException("Skipping instance creation in local environment.")
 
+    return _launch_worker(target_environment, launch_template_version_number, ec2_hook)
+
+
+def _launch_worker(
+    target_environment: Environment,
+    launch_template_version_number: int | str,
+    ec2_hook: EC2Hook,
+) -> str:
     instances = ec2_hook.conn.run_instances(
         MinCount=1,
         MaxCount=1,
@@ -212,6 +224,11 @@ def wait_for_worker(
     if environment != PRODUCTION:
         raise AirflowSkipException("Skipping instance creation in local environment.")
 
+    return PokeReturnValue(is_done=_is_worker_ready(instance_id, ec2_hook))
+
+
+def _is_worker_ready(instance_id: str, ec2_hook: EC2Hook) -> bool:
+    """Whether the instance is running and has finished initializing."""
     result = ec2_hook.conn.describe_instance_status(InstanceIds=[instance_id])
     logger.info(result)
 
@@ -226,10 +243,7 @@ def wait_for_worker(
         ]
     )
 
-    return PokeReturnValue(
-        # Sensor completes only when the instance is running and has finished initializing
-        is_done=(state == "running" and is_reachable)
-    )
+    return state == "running" and is_reachable
 
 
 @task(
@@ -245,22 +259,91 @@ def get_instance_ip_address(
     if environment != PRODUCTION:
         return "catalog_indexer_worker"
 
+    return _get_private_ip(instance_id, ec2_hook)
+
+
+def _get_private_ip(instance_id: str, ec2_hook: EC2Hook) -> str:
     reservations = ec2_hook.describe_instances(instance_ids=[instance_id]).get(
         "Reservations"
     )
     return reservations[0].get("Instances", {})[0].get("PrivateIpAddress")
 
 
-# A retry after a timed-out request could start a second reindex of the same range
-@task(retries=0)
-def trigger_reindexing_task(server: str, data: dict) -> str:
+@task(
+    # A retry after a timed-out request could start a second reindex of the same range
+    retries=0,
+    multiple_outputs=True,
+    # Run locally when create instance tasks are skipped
+    trigger_rule=TriggerRule.NONE_FAILED,
+)
+@setup_ec2_hook
+def trigger_reindexing_task(
+    server: str,
+    data: dict,
+    environment: str,
+    target_environment: Environment,
+    instance_id: str | None,
+    launch_template_version_number: int | str | None,
+    ec2_hook: EC2Hook = None,
+) -> dict[str, str | None]:
     """
     Start a reindexing task on the indexer worker on `server` and return the URL for
-    checking its status.
+    checking its status, with the id of the instance that runs it.
 
     The request is retried only when the connection fails, before the worker
-    receives it, as the worker may not be listening yet.
+    receives it, as the worker may not be listening yet. A production worker that
+    refuses every retry most likely failed to start its container, so it is
+    terminated and replaced once with a new instance from the same launch template
+    version.
     """
+    try:
+        return {
+            "instance_id": instance_id,
+            "status_url": _start_reindexing(server, data),
+        }
+    except requests.ConnectionError as error:
+        if environment != PRODUCTION or not _never_reached_worker(error):
+            raise
+        logger.warning(
+            f"Indexer worker {instance_id} at {server} never accepted a connection, "
+            "replacing it."
+        )
+
+    ec2_hook.conn.terminate_instances(InstanceIds=[instance_id])
+    replacement_id = _launch_worker(
+        target_environment, launch_template_version_number, ec2_hook
+    )
+    try:
+        _wait_for_replacement_worker(replacement_id, ec2_hook)
+        status_url = _start_reindexing(_get_private_ip(replacement_id, ec2_hook), data)
+    except Exception:
+        ec2_hook.conn.terminate_instances(InstanceIds=[replacement_id])
+        raise
+    return {"instance_id": replacement_id, "status_url": status_url}
+
+
+def _never_reached_worker(error: requests.ConnectionError) -> bool:
+    """
+    Whether the request failed before the worker received it, so another worker can
+    take over the range without it being reindexed twice. urllib3's
+    NewConnectionError, raised for a refused connection, is a ConnectTimeoutError.
+    """
+    reason = getattr(error.args[0], "reason", None) if error.args else None
+    return isinstance(reason, ConnectTimeoutError)
+
+
+def _wait_for_replacement_worker(instance_id: str, ec2_hook: EC2Hook) -> None:
+    deadline = time.monotonic() + INDEXER_WORKER_REPLACEMENT_TIMEOUT.total_seconds()
+    while not _is_worker_ready(instance_id, ec2_hook):
+        if time.monotonic() > deadline:
+            raise TimeoutError(
+                f"The replacement indexer worker {instance_id} did not pass the EC2 "
+                f"status checks within {INDEXER_WORKER_REPLACEMENT_TIMEOUT}."
+            )
+        time.sleep(INDEXER_WORKER_REPLACEMENT_POLL_INTERVAL)
+
+
+def _start_reindexing(server: str, data: dict) -> str:
     worker_url = f"http://{server}:{INDEXER_WORKER_PORT}"
     retry = Retry(
         total=None,
@@ -312,14 +395,25 @@ def wait_for_reindexing_task(status_url: str) -> bool:
 def terminate_indexer_worker(
     environment: str,
     instance_id: str,
+    reindexing_instance_id: str | None = None,
     ec2_hook: EC2Hook = None,
 ):
-    """Terminate an individual indexer worker."""
+    """
+    Terminate an individual indexer worker.
+
+    `reindexing_instance_id` is the instance the reindex was started on, which is a
+    replacement if the trigger replaced the worker. The trigger has already
+    terminated the original then, and AWS stops listing a terminated instance after
+    a while, so terminating it again could fail. It is None when the trigger
+    failed, and the original is terminated instead.
+    """
     if environment != PRODUCTION:
         raise AirflowSkipException(
             "Skipping instance termination in local environment."
         )
-    return ec2_hook.conn.terminate_instances(InstanceIds=[instance_id])
+    return ec2_hook.conn.terminate_instances(
+        InstanceIds=[reindexing_instance_id or instance_id]
+    )
 
 
 def assert_reindexing_success() -> EmptyOperator:
@@ -374,8 +468,12 @@ def reindex(
         environment=environment, instance_id=instance_id
     )
 
-    status_url = trigger_reindexing_task(
+    started = trigger_reindexing_task(
         server=instance_ip_address,
+        environment=environment,
+        target_environment=target_environment,
+        instance_id=instance_id,
+        launch_template_version_number=launch_template_version_number,
         data={
             "model_name": data_refresh_config.media_type,
             "table_name": data_refresh_config.table_mapping.temp_table_name,
@@ -389,7 +487,7 @@ def reindex(
     await_reindexing = wait_for_reindexing_task.override(
         poke_interval=data_refresh_config.reindex_poke_interval,
         timeout=data_refresh_config.indexer_worker_timeout.total_seconds(),
-    )(status_url=status_url)
+    )(status_url=started["status_url"])
 
     terminate_instance = terminate_indexer_worker.override(
         # Terminate the instance even if there is an upstream failure
@@ -397,6 +495,7 @@ def reindex(
     )(
         environment=environment,
         instance_id=instance_id,
+        reindexing_instance_id=started["instance_id"],
     )
 
     status = assert_reindexing_success()

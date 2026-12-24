@@ -55,6 +55,20 @@ class ImageViewSet(MediaViewSet):
     def get_queryset(self):
         return super().get_queryset().select_related("sensitive_image")
 
+    async def list(self, request, *args, **kwargs):
+        return await super().list(request, *args, **kwargs)
+
+    async def retrieve(self, request, *args, **kwargs):
+        return await super().retrieve(request, *args, **kwargs)
+
+    @MediaViewSet.stats_action
+    async def stats(self, request, *args, **kwargs):
+        return await super().stats(request, *args, **kwargs)
+
+    @MediaViewSet.related_action
+    async def related(self, request, identifier=None, *args, **kwargs):
+        return await super().related(request, identifier, *args, **kwargs)
+
     # Extra actions
 
     @oembed
@@ -73,6 +87,7 @@ class ImageViewSet(MediaViewSet):
         JSON format is supported.
         """
 
+        await self._aget_request_serializer(request)
         params = OembedRequestSerializer(data=request.query_params)
         params.is_valid(raise_exception=True)
         identifier = params.validated_data["identifier"]
@@ -97,7 +112,7 @@ class ImageViewSet(MediaViewSet):
             }
 
         serializer = self.get_serializer(image, context=context)
-        return Response(data=await serializer.adata)
+        return Response(data=await self._aget_data(serializer))
 
     async def get_image_proxy_media_info(self) -> image_proxy.MediaInfo:
         image = await self.aget_object()

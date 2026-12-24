@@ -160,11 +160,12 @@ prepare the Docker images for these services.
 The `determine-images` job determines the images to build (and also publish, see
 section on [Docker publishing](#docker-publishing) below) based on the changes
 observed by `get-changes`. This information is passed to the `build-images` job,
-which builds the images.
+which builds the images, and to the `build-frontend-images` job, which builds
+the frontend images separately because no tests use them.
 
 If `determine-images` finds no images to build, which can happen if there are no
 changes to the catalog, ingestion server, API or frontend, the `build-images`
-job will be skipped.
+and `build-frontend-images` jobs will be skipped.
 
 ```{mermaid}
 flowchart TD
@@ -177,11 +178,13 @@ flowchart TD
   subgraph docker_preparation[Docker preparation]
     determine-images
     build-images
+    build-frontend-images
   end
 
   get-changes -- changes --> determine-images -- do_build,build_matrix --> build-images
-  get-image-tag -- image_tag --> build-images
-  lint --> build-images
+  determine-images -- do_build_frontend,build_frontend_matrix --> build-frontend-images
+  get-image-tag -- image_tag --> build-images & build-frontend-images
+  lint --> build-images & build-frontend-images
 
   style preparation opacity:0.3
 ```
@@ -190,6 +193,7 @@ flowchart TD
 
 - [`determine-images`](./jobs/docker.md#determine-images)
 - [`build-images`](./jobs/docker.md#build-images)
+- [`build-frontend-images`](./jobs/docker.md#build-frontend-images)
 
 ## Dockerised tests
 
@@ -326,6 +330,7 @@ flowchart TD
   subgraph docker_preparation[Docker preparation]
     determine-images
     build-images
+    build-frontend-images
   end
 
   subgraph dockerised_tests[Dockerised tests]
@@ -340,7 +345,7 @@ flowchart TD
 
   get-image-tag -- image_tag --> publish-images
   determine-images -- do_publish,publish_matrix --> publish-images
-  build-images -- success --> publish-images
+  build-images & build-frontend-images -- success/skipped --> publish-images
   test-cat & test-ing & test-api & nuxt-build -. success/skipped .-> publish-images
 
   style preparation opacity:0.3

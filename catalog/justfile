@@ -159,7 +159,7 @@ generate-docs doc="dag" fail_on_diff="false":
     echo "Moved the generated file to ../$TEMP.md"
     echo -n "Running linting..."
     # Linting step afterwards is necessary since the generated output differs greatly from what prettier expects
-    just ../lint prettier "$TEMP".md &>/dev/null || true
+    just ../prettier "$TEMP".md
     echo "Linting done!"
 
     echo -n "Replacing linted md <hr> '---' with '----' required by sphinx..."

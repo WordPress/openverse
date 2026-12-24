@@ -9,9 +9,10 @@ from uuid import uuid4
 
 import pook
 import pytest
+from asgiref.sync import async_to_sync
 from django_redis import get_redis_connection
 from elastic_transport import ObjectApiResponse
-from elasticsearch.dsl import Search
+from elasticsearch.dsl import AsyncSearch, Search
 from elasticsearch.dsl.query import Terms
 from structlog.testing import capture_logs
 
@@ -478,7 +479,7 @@ def test_search_tallies_pages_less_than_5(
     settings,
 ):
     media_with_hits = media_type_config.model_factory.create_batch(
-        size=page_size, with_hit=True
+        size=page_size, with_hit=True, skip_es=True
     )
     mock_post_process_results.return_value = [hit for _, hit in media_with_hits]
 
@@ -493,7 +494,7 @@ def test_search_tallies_pages_less_than_5(
     )
     serializer.is_valid()
 
-    search_controller.query_media(
+    async_to_sync(search_controller.query_media)(
         search_params=serializer,
         ip=0,
         origin_index=media_type_config.origin_index,
@@ -534,7 +535,7 @@ def test_search_tallies_handles_empty_page(
     )
     serializer.is_valid()
 
-    search_controller.query_media(
+    async_to_sync(search_controller.query_media)(
         search_params=serializer,
         ip=0,
         origin_index=media_type_config.origin_index,
@@ -558,7 +559,7 @@ def test_search_tallies_handles_empty_page(
         (False, False, ""),
     ),
 )
-@mock.patch("api.controllers.search_controller.Search", wraps=Search)
+@mock.patch("api.controllers.search_controller.AsyncSearch", wraps=AsyncSearch)
 def test_resolves_index(
     search_class,
     media_type_config,
@@ -578,7 +579,7 @@ def test_resolves_index(
     )
     serializer.is_valid()
 
-    search_controller.query_media(
+    async_to_sync(search_controller.query_media)(
         search_params=serializer,
         ip=0,
         origin_index=origin_index,
@@ -588,7 +589,7 @@ def test_resolves_index(
         filter_dead=False,
     )
 
-    search_class.assert_called_once_with(index=searched_index)
+    search_class.assert_called_once_with(index=searched_index, using=mock.ANY)
 
 
 @mock.patch(
@@ -609,7 +610,7 @@ def test_no_post_process_results_recursion(
 ):
     # Search context does not matter for this test, so we can mock it
     # to avoid needing to account for additional ES requests
-    mock_search_context.build.return_value = SearchContext(set(), set())
+    mock_search_context.build = mock.AsyncMock(return_value=SearchContext(set(), set()))
 
     hit_count = 5
     mock_es_response = create_mock_es_http_image_search_response(
@@ -644,7 +645,7 @@ def test_no_post_process_results_recursion(
         context={"media_type": image_media_type_config.media_type},
     )
     serializer.is_valid()
-    results, _, _, _ = search_controller.query_media(
+    results, _, _, _ = async_to_sync(search_controller.query_media)(
         search_params=serializer,
         ip=0,
         origin_index=image_media_type_config.origin_index,
@@ -710,7 +711,7 @@ def test_post_process_results_recurses_as_needed(
 ):
     # Search context does not matter for this test, so we can mock it
     # to avoid needing to account for additional ES requests
-    mock_search_context.build.return_value = SearchContext(set(), set())
+    mock_search_context.build = mock.AsyncMock(return_value=SearchContext(set(), set()))
 
     mock_es_response_1 = create_mock_es_http_image_search_response(
         index=image_media_type_config.origin_index,
@@ -783,7 +784,7 @@ def test_post_process_results_recurses_as_needed(
         context={"media_type": image_media_type_config.media_type},
     )
     serializer.is_valid()
-    results, _, _, _ = search_controller.query_media(
+    results, _, _, _ = async_to_sync(search_controller.query_media)(
         search_params=serializer,
         ip=0,
         origin_index=image_media_type_config.origin_index,
@@ -827,7 +828,7 @@ def test_excessive_recursion_in_post_process(
     serializer.is_valid()
 
     with capture_logs() as cap_logs:
-        results, _, _, _ = search_controller.query_media(
+        results, _, _, _ = async_to_sync(search_controller.query_media)(
             search_params=serializer,
             ip=0,
             origin_index=image_media_type_config.origin_index,
@@ -904,7 +905,7 @@ def test_get_sources_returns_stats(is_cache_reachable, cache_name, request, capl
             },
         ),
     ):
-        assert search_controller.get_sources("multimedia") == {
+        assert async_to_sync(search_controller.get_sources)("multimedia") == {
             "source_1": 1000,
             "source_2": 1000,
         }
@@ -945,7 +946,7 @@ def test_get_sources_caches_complete_counts(search_con_cache):
         "api.controllers.search_controller.get_raw_es_response",
         return_value=_source_counts_response(failed_shards=0),
     ):
-        search_controller.get_sources("image")
+        async_to_sync(search_controller.get_sources)("image")
 
     expected = {"source_1": 1000, "source_2": 500}
     assert search_con_cache.get("sources-image") == expected
@@ -961,7 +962,7 @@ def test_get_sources_returns_last_complete_counts_when_shards_fail(search_con_ca
         "api.controllers.search_controller.get_raw_es_response",
         return_value=_source_counts_response(failed_shards=3),
     ):
-        assert search_controller.get_sources("image") == {
+        assert async_to_sync(search_controller.get_sources)("image") == {
             "source_1": 900,
             "source_2": 400,
         }
@@ -986,4 +987,4 @@ def test_get_sources_raises_when_shards_fail_without_complete_counts(
         ),
         pytest.raises(IncompleteSourceCounts),
     ):
-        search_controller.get_sources("image")
+        async_to_sync(search_controller.get_sources)("image")

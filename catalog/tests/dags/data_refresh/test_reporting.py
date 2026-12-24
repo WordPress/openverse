@@ -1,6 +1,6 @@
 import pytest
 
-from legacy_data_refresh.reporting import (
+from data_refresh.reporting import (
     report_record_difference,
     report_status,
 )
@@ -50,13 +50,27 @@ from legacy_data_refresh.reporting import (
     ],
 )
 def test_record_reporting(before, after, expected_in_message):
-    actual = report_record_difference(before, after, "media", "dag_id")
+    actual = report_record_difference(before, after, "media", "dag_id", "production")
     assert isinstance(expected_in_message, list), (
         "Value for 'expected_in_message' should be a list, "
         "a string may give a false positive"
     )
     for expected in expected_in_message:
         assert expected in actual
+
+
+def test_record_reporting_hides_unchanged_sources():
+    actual = report_record_difference(
+        {"src1": 4, "src2": 21, "src3": 7},
+        {"src1": 4, "src2": 25, "src3": 5},
+        "media",
+        "dag_id",
+        "production",
+    )
+    assert "`src1`" not in actual
+    assert "`src2`:+4" in actual
+    assert "`src3`:-2" in actual
+    assert "Sources not listed had no change in count" in actual
 
 
 def test_report_status():

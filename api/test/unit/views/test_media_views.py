@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
@@ -27,11 +27,11 @@ def test_list_query_count(api_client, media_type_config):
     with (
         patch(
             "api.views.media_views.search_controller",
-            query_media=MagicMock(return_value=controller_ret),
+            query_media=AsyncMock(return_value=controller_ret),
         ),
         patch(
             "api.serializers.media_serializers.search_controller",
-            get_sources=MagicMock(return_value={}),
+            get_sources=AsyncMock(return_value={}),
         ),
         pytest_django.asserts.assertNumQueries(1),
     ):
@@ -91,3 +91,24 @@ def test_get_queryset_does_not_exclude_works_without_contentsource_entry(
     res = api_client.get(f"/v1/{media_type_config.url_prefix}/{media.identifier}/")
 
     assert res.status_code == 200
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "index_suffix, status_code", (("", 200), ("-that-does-not-exist", 400))
+)
+def test_list_checks_internal_index_for_authed_requests(
+    api_client, media_type_config, access_token, index_suffix, status_code
+):
+    index = f"{media_type_config.origin_index}{index_suffix}"
+    res = api_client.get(
+        f"/v1/{media_type_config.url_prefix}/",
+        {"internal__index": index},
+        HTTP_AUTHORIZATION=f"Bearer {access_token.token}",
+    )
+
+    assert res.status_code == status_code
+    if status_code == 400:
+        assert res.json()["detail"]["internal__index"] == [
+            f"Invalid index name `{index}`."
+        ]

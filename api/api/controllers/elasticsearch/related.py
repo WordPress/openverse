@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from elasticsearch.dsl import Search
+from asgiref.sync import sync_to_async
+from elasticsearch.dsl import AsyncSearch
 from elasticsearch.dsl.query import Match, Q, Term
 from elasticsearch.dsl.response import Hit
 
@@ -9,9 +10,10 @@ from api.controllers.search_controller import (
     _post_process_results,
     get_excluded_sources_query,
 )
+from api.utils.async_es import get_async_es
 
 
-def related_media(uuid: str, index: str, filter_dead: bool) -> list[Hit]:
+async def related_media(uuid: str, index: str, filter_dead: bool) -> list[Hit]:
     """
     Given a UUID, finds 10 related search results based on title and tags.
 
@@ -26,10 +28,11 @@ def related_media(uuid: str, index: str, filter_dead: bool) -> list[Hit]:
     """
 
     # Search the default index for the item itself as it might be sensitive.
-    item_search = Search(index=index)
+    es = get_async_es()
+    item_search = AsyncSearch(index=index, using=es)
     # This will raise ``IndexError`` if no hits are found. This error is caught
     # in the viewset handler function.
-    item_hit = item_search.query(Term(identifier=uuid)).execute().hits[0]
+    item_hit = (await item_search.query(Term(identifier=uuid)).execute()).hits[0]
 
     # Match related using title.
     title = getattr(item_hit, "title", None)
@@ -55,7 +58,7 @@ def related_media(uuid: str, index: str, filter_dead: bool) -> list[Hit]:
             related_query["should"].append(Q("terms", tags__name__keyword=tags))
 
     # Exclude the dynamically disabled sources.
-    if excluded_sources_query := get_excluded_sources_query():
+    if excluded_sources_query := await sync_to_async(get_excluded_sources_query)():
         related_query["must_not"].append(excluded_sources_query)
     # Exclude the current item and mature content.
     related_query["must_not"].extend(
@@ -63,13 +66,15 @@ def related_media(uuid: str, index: str, filter_dead: bool) -> list[Hit]:
     )
 
     # Search the filtered index for related items.
-    s = Search(index=f"{index}-filtered")
+    s = AsyncSearch(index=f"{index}-filtered", using=es)
     s = s.query("bool", **related_query)
 
     page, page_size = 1, 10
-    start, end = get_query_slice(s, page_size, page, filter_dead)
+    start, end = await sync_to_async(get_query_slice)(s, page_size, page, filter_dead)
     s = s[start:end]
 
-    response = get_es_response(s, es_query="related_media")
-    results = _post_process_results(s, start, end, page_size, response, filter_dead)
+    response = await get_es_response(s, es_query="related_media")
+    results = await _post_process_results(
+        s, start, end, page_size, response, filter_dead
+    )
     return results or []

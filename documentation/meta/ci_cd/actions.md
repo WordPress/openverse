@@ -65,7 +65,7 @@ input, passing a space-separated list of image names.
 
 ```typescript
 {
-  setup_images: string // default: 'upstream_db ingestion_server catalog api api_nginx frontend'
+  setup_images: string // default: 'upstream_db ingestion_server catalog_indexer_worker catalog api api_nginx frontend'
 }
 ```
 
