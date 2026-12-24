@@ -1,9 +1,11 @@
 """This test suite covers common operations for all media types."""
 
+import math
 import re
 
 import pytest
 
+from api.constants import restricted_features
 from api.constants.licenses import LICENSE_GROUPS
 from api.constants.parameters import COLLECTION, TAG
 from test.fixtures.media_type_config import MediaTypeConfig
@@ -506,3 +508,68 @@ def test_collection_by_creator(media_type_config: MediaTypeConfig, api_client):
     for result in data["results"]:
         assert result["source"] == source
         assert result["creator"] == creator
+
+
+def test_search_returns_requested_page_and_page_size(
+    media_type_config: MediaTypeConfig, api_client
+):
+    page, page_size = 2, 5
+    res = api_client.get(
+        f"/v1/{media_type_config.url_prefix}/",
+        {"q": media_type_config.q, "page": page, "page_size": page_size},
+    )
+    assert res.status_code == 200
+
+    data = res.json()
+    assert data["result_count"] > 0
+
+    assert data["page"] == page
+    assert data["page_size"] == page_size
+    assert len(data["results"]) == page_size
+    assert data["page_count"] == math.ceil(data["result_count"] / page_size)
+
+
+def test_search_returns_default_page_and_page_size(
+    media_type_config: MediaTypeConfig, api_client
+):
+    res = api_client.get(
+        f"/v1/{media_type_config.url_prefix}/",
+        {"q": media_type_config.q},
+    )
+    assert res.status_code == 200
+
+    data = res.json()
+    assert data["result_count"] > 0
+
+    assert data["page"] == 1
+    assert data["page_size"] == restricted_features.MAX_PAGE_SIZE.anonymous
+
+
+def test_search_paginated_response_shape(
+    media_type_config: MediaTypeConfig, api_client
+):
+    res = api_client.get(
+        f"/v1/{media_type_config.url_prefix}/",
+        {"q": media_type_config.q},
+    )
+    assert res.status_code == 200
+
+    data = res.json()
+    assert data["result_count"] > 0
+
+    assert set(data.keys()) == {
+        "result_count",
+        "page_count",
+        "page_size",
+        "page",
+        "results",
+    }
+
+    assert isinstance(data["result_count"], int)
+    assert isinstance(data["page_count"], int)
+    assert isinstance(data["page_size"], int)
+    assert isinstance(data["page"], int)
+    assert isinstance(data["results"], list)
+
+    # never more results than the page size
+    assert len(data["results"]) <= data["page_size"]
