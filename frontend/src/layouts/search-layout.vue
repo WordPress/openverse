@@ -91,7 +91,7 @@ provide(ShowScrollButtonKey, showScrollButton)
       id="main-page"
       class="main-page flex h-full w-full min-w-0 flex-col justify-between overflow-y-auto"
     >
-      <div class="flex flex-1 flex-col">
+      <div class="flex flex-col">
         <slot />
         <div
           class="pointer-events-none sticky bottom-0 z-10 mt-auto flex h-0 items-end justify-end pe-4"
