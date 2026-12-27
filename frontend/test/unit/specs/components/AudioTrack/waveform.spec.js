@@ -61,10 +61,16 @@ describe("VWaveform", () => {
     props.currentTime = 12
     props.duration = 223
     props.isTabbable = false
-    props.isParentSeeking = true
-    const { getByText } = await render(VWaveform, options)
+    props.isParentSeeking = false
+    const { container, rerender, getByText } = await render(VWaveform, options)
 
-    const liveRegion = getByText("0 minutes 12 seconds of 3 minutes 43 seconds")
-    expect(liveRegion).toHaveAttribute("aria-live", "polite")
+    const liveRegion = container.querySelector('[aria-live="polite"]')
+    expect(liveRegion).toBeInTheDocument()
+    expect(liveRegion).toHaveTextContent("")
+
+    await rerender({ ...props, isParentSeeking: true })
+    expect(getByText("0 minutes 12 seconds of 3 minutes 43 seconds")).toBe(
+      liveRegion
+    )
   })
 })

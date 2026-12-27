@@ -495,12 +495,12 @@ const seekTimeLeft = computed(() => ({
 
     <!-- Screen-reader announcement during parent-controlled keyboard seeking -->
     <span
-      v-if="!isTabbable && isParentSeeking && isInteractive"
+      v-if="!isTabbable && isInteractive"
       class="sr-only"
       aria-live="polite"
       aria-atomic="true"
     >
-      {{ waveformAttributes["aria-valuetext"] }}
+      {{ isParentSeeking ? waveformAttributes["aria-valuetext"] : "" }}
     </span>
   </div>
 </template>
