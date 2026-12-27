@@ -6,7 +6,7 @@ from django.conf import settings
 import aiohttp
 import django_redis
 import structlog
-from asgiref.sync import async_to_sync
+from asgiref.sync import sync_to_async
 from decouple import config
 from elasticsearch.dsl.response import Hit
 from redis.exceptions import ConnectionError
@@ -110,8 +110,6 @@ async def _head(
     return url, status
 
 
-# https://stackoverflow.com/q/55259755
-@async_to_sync
 async def _make_head_requests(
     urls: dict[str, int], results: list[Hit]
 ) -> list[tuple[str, int]]:
@@ -133,40 +131,7 @@ async def _make_head_requests(
     return responses.result()
 
 
-def check_dead_links(query_hash: str, start_slice: int, results: list[Hit]) -> None:
-    """
-    Make sure media files exist before we display them.
-
-    Treat redirects as broken links since most of the time the redirect leads to a
-    generic "not found" placeholder.
-
-    Results are cached in redis and shared amongst all API servers in the
-    cluster.
-    """
-    if not results:
-        logger.info("link_validation_empty_results")
-        return
-
-    urls = [result.url for result in results]
-
-    logger.debug("starting validation")
-    start_time = time.time()
-
-    # Pull matching images from the cache.
-    redis = django_redis.get_redis_connection("default")
-    cached_statuses = _get_cached_statuses(redis, urls)
-    logger.debug(f"len(cached_statuses)={len(cached_statuses)}")
-
-    # Anything that isn't in the cache needs to be validated via HEAD request.
-    to_verify = {}
-    for idx, url in enumerate(urls):
-        if cached_statuses[idx] is None:
-            to_verify[url] = idx
-    logger.debug(f"len(to_verify)={len(to_verify)}")
-
-    verified = _make_head_requests(to_verify, results)
-
-    # Cache newly verified image statuses.
+def _cache_statuses(redis, verified: list[tuple[str, int]]) -> None:
     to_cache = {CACHE_PREFIX + url: status for url, status in verified}
 
     pipe = redis.pipeline()
@@ -189,6 +154,55 @@ def check_dead_links(query_hash: str, start_slice: int, results: list[Hit]) -> N
         pipe.execute()
     except ConnectionError:
         logger.warning("Redis connect failed, cannot cache link liveness.")
+
+
+def _merge_and_save_mask(query_hash: str, start_slice: int, new_mask: list[int]):
+    mask = get_query_mask(query_hash)
+    if mask:
+        # skip the leading part of the mask that represents results that come before
+        # the results we've verified this time around. Overwrite everything after
+        # with our new results validation mask.
+        new_mask = mask[:start_slice] + new_mask
+    save_query_mask(query_hash, new_mask)
+
+
+async def check_dead_links(
+    query_hash: str, start_slice: int, results: list[Hit]
+) -> None:
+    """
+    Make sure media files exist before we display them.
+
+    Treat redirects as broken links since most of the time the redirect leads to a
+    generic "not found" placeholder.
+
+    Results are cached in redis and shared amongst all API servers in the
+    cluster.
+    """
+    if not results:
+        logger.info("link_validation_empty_results")
+        return
+
+    urls = [result.url for result in results]
+
+    logger.debug("starting validation")
+    start_time = time.time()
+
+    # Pull matching images from the cache.
+    redis = django_redis.get_redis_connection("default")
+    cached_statuses = await sync_to_async(_get_cached_statuses)(redis, urls)
+    logger.debug(f"len(cached_statuses)={len(cached_statuses)}")
+
+    # Anything that isn't in the cache needs to be validated via HEAD request.
+    to_verify = {}
+    for idx, url in enumerate(urls):
+        if cached_statuses[idx] is None:
+            to_verify[url] = idx
+    logger.debug(f"len(to_verify)={len(to_verify)}")
+
+    verified = await _make_head_requests(to_verify, results)
+
+    # Cache newly verified image statuses.
+    await sync_to_async(_cache_statuses)(redis, verified)
 
     # Merge newly verified results with cached statuses
     for idx, url in enumerate(to_verify):
@@ -231,13 +245,7 @@ def check_dead_links(query_hash: str, start_slice: int, results: list[Hit]) -> N
             new_mask[del_idx] = 0
 
     # Merge and cache the new mask
-    mask = get_query_mask(query_hash)
-    if mask:
-        # skip the leading part of the mask that represents results that come before
-        # the results we've verified this time around. Overwrite everything after
-        # with our new results validation mask.
-        new_mask = mask[:start_slice] + new_mask
-    save_query_mask(query_hash, new_mask)
+    await sync_to_async(_merge_and_save_mask)(query_hash, start_slice, new_mask)
 
     end_time = time.time()
     logger.debug(

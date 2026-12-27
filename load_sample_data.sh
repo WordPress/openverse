@@ -20,9 +20,6 @@ has_sensitive_terms_airflow_conn=$(grep "AIRFLOW_CONN_SENSITIVE_TERMS" catalog/.
 if [[ ! $has_sensitive_terms_airflow_conn ]]; then
   echo "Adding new Airflow connection environment variable required for sample data loading"
   grep "AIRFLOW_CONN_SENSITIVE_TERMS" catalog/env.template >>catalog/.env
-
-  echo "Restarting Airflow to populate the new connection variable"
-  just dc restart api-server scheduler triggerer dag-processor
 fi
 
 while getopts 'c' OPTION; do
@@ -62,9 +59,6 @@ function verify_loaded_data {
     exit 1
   fi
 }
-
-# Start the catalog (needed for data refresh process)
-just catalog/up
 
 load_sample_data "image"
 verify_loaded_data "image"
@@ -156,22 +150,49 @@ just docker/es/delete-index image-init
 just docker/es/delete-index image-init-filtered
 
 # Ingest and index the data
-# Enable the staging data refresh dags, if they are not already.
-# These DAGs are on a None schedule so no scheduled runs will be
-# triggered.
-just catalog/cli airflow dags unpause staging_audio_data_refresh
-just catalog/cli airflow dags unpause staging_image_data_refresh
-# Trigger the data refresh dags at the same time. The DAGs will manage
-# concurrency issues.
-just catalog/cli airflow dags trigger staging_audio_data_refresh --conf '{"index_suffix": "init", "allow_concurrent_data_refreshes": true}'
-just catalog/cli airflow dags trigger staging_image_data_refresh --conf '{"index_suffix": "init", "allow_concurrent_data_refreshes": true}'
-# Wait for all relevant indices to be created and promoted
-just docker/es/wait-for-index "audio"
-just docker/es/wait-for-count "audio"
-just docker/es/wait-for-index "audio-filtered" "audio-init-filtered"
-just docker/es/wait-for-index "image"
-just docker/es/wait-for-count "image"
-just docker/es/wait-for-index "image-filtered" "image-init-filtered"
+# `airflow dags test` runs all tasks of a DAG in one process. This is several
+# times faster than triggering the DAG in a running Airflow, where each of the
+# many short tasks waits for the scheduler. The Airflow database is a temporary
+# file, so that a running scheduler doesn't pick up the same tasks.
+just dc run --rm -T --no-deps \
+  -e _AIRFLOW_DB_MIGRATE=true \
+  -e _AIRFLOW_WWW_USER_CREATE= \
+  -e DEFAULT_RETRY_COUNT=0 \
+  -e AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////tmp/airflow.db \
+  -e AIRFLOW__LOGGING__BASE_LOG_FOLDER=/tmp/logs \
+  scheduler bash -s <<'EOF'
+function refresh {
+  # Each run gets its own database, as SQLite allows only one writer at a time.
+  cp /tmp/airflow.db "/tmp/$1.db"
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN="sqlite:////tmp/$1.db" timeout 5m \
+    airflow dags test "staging_$1_data_refresh" \
+    --dagfile-path /opt/airflow/catalog/dags/data_refresh/dag_factory.py \
+    --conf '{"index_suffix": "init", "allow_concurrent_data_refreshes": true}' \
+    &>"/tmp/$1.log"
+}
+
+echo "Running the audio and image data refreshes..."
+refresh audio &
+audio_pid=$!
+refresh image &
+image_pid=$!
+
+failed=0
+wait "$audio_pid" || { cat /tmp/audio.log && echo "The audio data refresh failed." && failed=1; }
+wait "$image_pid" || { cat /tmp/image.log && echo "The image data refresh failed." && failed=1; }
+exit "$failed"
+EOF
+
+function verify_indices {
+  if [ "$(just docker/es/check-count "$1")" != "1" ] ||
+    [ "$(just docker/es/check-index "$1-filtered" "$1-init-filtered")" != "1" ]; then
+    echo "Error: the data refresh did not create the $1 indices."
+    exit 1
+  fi
+}
+
+verify_indices "audio"
+verify_indices "image"
 
 #########
 # Redis #

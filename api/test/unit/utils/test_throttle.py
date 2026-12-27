@@ -87,6 +87,7 @@ def test_anon_rate_limit_used_default_throttles(api_client):
     anon_scopes = {
         throttle.BurstRateThrottle.scope,
         throttle.SustainedRateThrottle.scope,
+        throttle.AnonSearchRateThrottle.scope,
     }
 
     assert anon_scopes == applied_scopes
@@ -100,6 +101,7 @@ def test_anon_frontend_referrer_used_default_throttles(api_client):
     ov_referrer_scopes = {
         throttle.OpenverseReferrerBurstRateThrottle.scope,
         throttle.OpenverseReferrerSustainedRateThrottle.scope,
+        throttle.AnonSearchRateThrottle.scope,
     }
 
     assert ov_referrer_scopes == applied_scopes
@@ -156,6 +158,37 @@ def test_oauth_rate_limit_used_default_throttles(
     applied_scopes = _gather_applied_rate_limit_scopes(res)
 
     assert expected_scopes == applied_scopes
+
+
+@pytest.fixture
+def shared_network_limit(monkeypatch):
+    limit = 2
+    monkeypatch.setitem(
+        throttle.SimpleRateThrottle.THROTTLE_RATES,
+        throttle.SharedNetworkSearchRateThrottle.scope,
+        f"{limit}/hour",
+    )
+    return limit
+
+
+def _search_from(api_client, address, path="/v1/images/", **headers):
+    return api_client.get(path, headers={"X-Forwarded-For": address, **headers})
+
+
+@pytest.mark.django_db
+def test_shared_network_addresses_share_one_search_limit(
+    api_client, shared_network_limit
+):
+    for idx in range(shared_network_limit):
+        res = _search_from(api_client, f"2606:54c1:0:{idx}::1")
+        assert res.status_code == 200
+
+    res = _search_from(api_client, "2606:54c1:ffff::1", Referrer="openverse.org")
+    assert res.status_code == 429
+    assert "Please register with our API" in res.json()["detail"]
+
+    assert _search_from(api_client, "2606:54c2::1").status_code == 200
+    assert _search_from(api_client, "192.0.2.1").status_code == 200
 
 
 @pytest.mark.django_db

@@ -117,14 +117,9 @@ class MediaFactory(DjangoModelFactory):
 
         model = super().create(*args, **kwargs)
 
+        hit = cls._create_hit(model, mature=provider_marked_mature or mature_reported)
         if not skip_es:
-            hit = cls._save_model_to_es(
-                model,
-                add_to_filtered_index=not sensitive_text,
-                mature=provider_marked_mature or mature_reported,
-            )
-        else:
-            hit = None
+            cls._save_hit_to_es(hit, add_to_filtered_index=not sensitive_text)
 
         if mature_reported:
             cls._sensitive_factory.create(media_obj=model)
@@ -149,46 +144,42 @@ class MediaFactory(DjangoModelFactory):
         }
 
     @classmethod
-    def _save_model_to_es(
-        cls,
-        media: AbstractMedia,
-        *,
-        add_to_filtered_index: bool = True,
-        mature: bool = False,
-    ) -> Hit:
+    def _create_hit(cls, media: AbstractMedia, *, mature: bool = False) -> Hit:
+        return Hit(
+            {
+                "_index": media._meta.db_table,
+                "_score": 1.0,
+                "_id": str(media.pk),
+                "_source": cls._create_es_source_document(media, mature),
+            }
+        )
+
+    @classmethod
+    def _save_hit_to_es(cls, hit: Hit, *, add_to_filtered_index: bool = True) -> None:
         """
-        Persist a media model to Elasticsearch.
+        Persist the document of a hit to Elasticsearch.
 
         ``test.unit.conftest::cleanup_test_documents_elasticsearch`` is
         responsible for cleaning up documents created in tests.
         """
         es: Elasticsearch = settings.ES
 
-        origin_index = media._meta.db_table
-        source_document = cls._create_es_source_document(media, mature)
+        origin_index = hit.meta.index
+        source_document = hit.to_dict()
 
         es.create(
             index=origin_index,
-            id=str(media.pk),
+            id=hit.meta.id,
             document=source_document,
             refresh=True,
         )
         if add_to_filtered_index:
             es.create(
                 index=f"{origin_index}-filtered",
-                id=media.pk,
+                id=hit.meta.id,
                 document=source_document,
                 refresh=True,
             )
-
-        return Hit(
-            {
-                "_index": origin_index,
-                "_score": 1.0,
-                "_id": str(media.pk),
-                "_source": source_document,
-            }
-        )
 
 
 class IdentifierFactory(factory.SubFactory):

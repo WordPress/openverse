@@ -3,10 +3,11 @@ from typing import Self
 
 from django.conf import settings
 
-from elasticsearch.dsl import Q, Search
+from elasticsearch.dsl import AsyncSearch, Q
 
 from api.constants.media_types import OriginIndex
 from api.controllers.elasticsearch.helpers import get_es_response
+from api.utils.async_es import get_async_es
 
 
 @dataclass
@@ -22,7 +23,7 @@ class SearchContext:
     """Subset of result identifiers for results with sensitive textual content."""
 
     @classmethod
-    def build(
+    async def build(
         cls, all_result_identifiers: list[str], origin_index: OriginIndex
     ) -> Self:
         if not all_result_identifiers:
@@ -31,7 +32,9 @@ class SearchContext:
         if not settings.ENABLE_FILTERED_INDEX_QUERIES:
             return cls(all_result_identifiers, set())
 
-        filtered_index_search = Search(index=f"{origin_index}-filtered")
+        filtered_index_search = AsyncSearch(
+            index=f"{origin_index}-filtered", using=get_async_es()
+        )
         filtered_index_search = filtered_index_search.query(
             # Use `identifier` rather than the document `id` due to
             # `id` instability between refreshes:
@@ -43,7 +46,7 @@ class SearchContext:
         # to change the size to be big enough to encompass all the
         # results.
         filtered_index_slice = filtered_index_search[: len(all_result_identifiers)]
-        results_in_filtered_index = get_es_response(
+        results_in_filtered_index = await get_es_response(
             filtered_index_slice, es_query="filtered_index_context"
         )
         filtered_index_identifiers = {

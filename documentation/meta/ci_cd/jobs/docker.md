@@ -7,12 +7,12 @@ speed up the workflow and avoid wasteful resource consumption, only a subset of
 all images are built by the workflow and a only subset of those images are
 published to GHCR. This job determines those images.
 
-| Change             | `upstream_db` | `catalog` | `ingestion_server` | `api` | `api_nginx` | `frontend` |
-| ------------------ | ------------- | --------- | ------------------ | ----- | ----------- | ---------- |
-| `catalog`          | 🛠️            | 🚀        |                    |       |             |            |
-| `ingestion_server` | 🛠️            |           | 🚀                 | 🛠️    |             |            |
-| `api`              | 🛠️            |           | 🛠️                 | 🚀    | 🚀          |            |
-| `frontend`         |               |           |                    |       |             | 🚀         |
+| Change             | `upstream_db` | `catalog` | `ingestion_server` | `catalog_indexer_worker` | `api` | `api_nginx` | `frontend` |
+| ------------------ | ------------- | --------- | ------------------ | ------------------------ | ----- | ----------- | ---------- |
+| `catalog`          | 🛠️            | 🚀        |                    |                          |       |             |            |
+| `ingestion_server` | 🛠️            |           | 🚀                 | 🛠️                       | 🛠️    |             |            |
+| `api`              | 🛠️            |           | 🛠️                 | 🛠️                       | 🚀    | 🚀          |            |
+| `frontend`         |               |           |                    |                          |       |             | 🚀         |
 
 🚀 denotes that the image is published to GHCR. 🛠️ denotes that the image is
 built but not published.
@@ -39,7 +39,6 @@ interface Output {
       | "ingestion_server"
       | "api"
       | "api_nginx"
-      | "frontend"
     )[] // the names of the image to be built
     include: (
       | { image: "upstream_db"; context: "docker/upstream_db"; target: "db" }
@@ -52,6 +51,14 @@ interface Output {
       | { image: "api"; context: "api"; target: "api" }
       | { image: "api_nginx"; context: "api"; target: "nginx" }
     )[] // additional information about images to be built
+  }
+  do_build_frontend: "true" | "false" // whether the frontend images are to be built
+  build_frontend_matrix: {
+    image: ("frontend" | "frontend_nginx")[] // the names of the frontend images to be built
+    include: (
+      | { image: "frontend"; context: "frontend"; target: "app" }
+      | { image: "frontend_nginx"; context: "frontend"; target: "nginx" }
+    )[] // additional information about frontend images to be built
   }
   do_publish: "true" | "false" // whether one or more images are to be published
   publish_matrix: {
@@ -76,7 +83,18 @@ This job is only run if there is at least one image needed to build, based on
 the `do_build` output of the [`determine-images`](#determine-images) job.
 
 This matrix exports all of the
-[Docker image artifacts](/meta/ci_cd/artifacts.md#docker-images).
+[Docker image artifacts](/meta/ci_cd/artifacts.md#docker-images), except the
+frontend ones.
+
+## `build-frontend-images`
+
+Builds the `frontend` and `frontend_nginx` images, using the same steps as
+[`build-images`](#build-images). The `frontend` image takes the longest to build
+and is not used in any tests, so it is built separately to not hold up the jobs
+that wait for `build-images`.
+
+This job is only run if the frontend images need to be built, based on the
+`do_build_frontend` output of the [`determine-images`](#determine-images) job.
 
 ## `publish-images`
 

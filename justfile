@@ -125,6 +125,10 @@ precommit:
 lint hook="" *files="": precommit
     prek run {{ hook }} {{ if files == "" { "--all-files" } else { "--files" } }}  {{ files }}
 
+# Format files with the Prettier version from `package.json`, without needing the workspace's dependencies
+prettier +files:
+    npx --yes "prettier@$(jq -r .devDependencies.prettier package.json)" --write --log-level error {{ files }}
+
 # Run codeowners validator locally. Only enable experimental hooks if there are no uncommitted changes.
 lint-codeowners checks="stable":
     docker run --rm \
@@ -241,6 +245,7 @@ versions:
     catalog_py_version=$(just catalog/py-version)
     catalog_airflow_version=$(just catalog/airflow-version)
     api_py_version=$(just api/py-version)
+    api_uv_hash=$(just api/uv-hash)
     ingestion_py_version=$(just ingestion_server/py-version)
     indexer_worker_py_version=$(just indexer_worker/py-version)
     frontend_node_version=$(just frontend/node-version)

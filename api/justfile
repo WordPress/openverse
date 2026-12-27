@@ -140,7 +140,7 @@ generate-docs doc="media-props" fail_on_diff="true":
         exit 1
     fi
     echo -n "Running linting..."
-    just ../lint prettier $FINAL_FILE &>/dev/null || true
+    just ../prettier $FINAL_FILE
     echo "Done!"
     if {{ fail_on_diff }}; then
       set +e

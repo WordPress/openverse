@@ -1,8 +1,9 @@
 import random
 import uuid
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from asgiref.sync import async_to_sync
 
 from api.constants import sensitivity
 from api.serializers.audio_serializers import AudioSearchRequestSerializer
@@ -208,6 +209,76 @@ def test_index_is_only_set_if_matches_media_type(
     )
     assert serializer.is_valid() == is_valid
     assert serializer.validated_data.get("index") == (index if is_valid else None)
+
+
+@pytest.mark.parametrize(
+    "query_params, looks_up_sources",
+    (
+        ({}, False),
+        ({"q": "cat"}, False),
+        ({"source": "flickr"}, True),
+        ({"excluded_source": "flickr"}, True),
+    ),
+)
+def test_lookup_context_has_sources_only_for_source_params(
+    query_params, looks_up_sources, anon_request
+):
+    sources = {"flickr": 1}
+    with patch(
+        "api.serializers.media_serializers.search_controller.get_sources",
+        new=AsyncMock(return_value=sources),
+    ) as get_sources:
+        context = async_to_sync(MediaSearchRequestSerializer.aget_lookup_context)(
+            query_params, "image", anon_request
+        )
+
+    assert ("sources" in context) == looks_up_sources
+    if looks_up_sources:
+        assert context["sources"] == sources
+        get_sources.assert_awaited_once_with("image")
+    else:
+        get_sources.assert_not_awaited()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "index, exists", (("image", True), ("image-that-does-not-exist", False))
+)
+def test_lookup_context_checks_index_for_authed_requests(index, exists, authed_request):
+    # Views authenticate the request before the handler runs, outside the event loop.
+    assert authed_request.auth is not None
+
+    context = async_to_sync(MediaSearchRequestSerializer.aget_lookup_context)(
+        {"internal__index": index}, "image", authed_request
+    )
+
+    assert context == {"index_exists": exists}
+
+
+def test_lookup_context_skips_index_for_anonymous_requests(anon_request):
+    context = async_to_sync(MediaSearchRequestSerializer.aget_lookup_context)(
+        {"internal__index": "image"}, "image", anon_request
+    )
+
+    assert context == {}
+
+
+@pytest.mark.parametrize("sources, is_valid", (({"flickr": 1}, True), ({}, False)))
+def test_source_validation_uses_sources_from_context(sources, is_valid, anon_request):
+    with patch(
+        "api.serializers.media_serializers.search_controller.get_sources"
+    ) as get_sources:
+        serializer = ImageSearchRequestSerializer(
+            data={"source": "flickr"},
+            context={
+                "request": anon_request,
+                "media_type": "image",
+                "sources": sources,
+            },
+        )
+        assert serializer.is_valid() == is_valid
+
+    get_sources.assert_not_called()
 
 
 @pytest.mark.django_db

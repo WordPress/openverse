@@ -1,4 +1,3 @@
-import time
 import uuid
 
 from django.conf import settings
@@ -107,6 +106,7 @@ def _integration_verify_most_recent_token(api_client):
 def test_auth_email_verification(
     request,
     api_client,
+    oauth_cache,
     is_cache_reachable,
     cache_name,
     rate_limit_model,
@@ -117,6 +117,7 @@ def test_auth_email_verification(
     test_auth_rate_limit_reporting(
         request,
         api_client,
+        oauth_cache,
         is_cache_reachable,
         cache_name,
         rate_limit_model,
@@ -133,6 +134,7 @@ def test_auth_email_verification(
 def test_auth_rate_limit_reporting(
     request,
     api_client,
+    oauth_cache,
     is_cache_reachable,
     cache_name,
     rate_limit_model,
@@ -141,9 +143,9 @@ def test_auth_rate_limit_reporting(
 ):
     request.getfixturevalue(cache_name)
 
-    # We're anonymous still, so we need to wait a second before exchanging
-    # the token.
-    time.sleep(1)
+    # We're anonymous still, so forget the token request, which counts towards
+    # the same limit of one request per second.
+    oauth_cache.clear()
     token = test_auth_token_exchange["access_token"]
     application = AccessToken.objects.get(token=token).application
     application.rate_limit_model = rate_limit_model
@@ -173,7 +175,6 @@ def test_auth_rate_limit_reporting(
     ],
 )
 def test_sorting_authed(api_client, test_auth_token_exchange, sort_dir, exp_indexed_on):
-    time.sleep(1)
     token = test_auth_token_exchange["access_token"]
     query_params = {
         "unstable__sort_by": "indexed_on",
@@ -199,7 +200,6 @@ def test_sorting_authed(api_client, test_auth_token_exchange, sort_dir, exp_inde
 def test_authority_authed(
     api_client, test_auth_token_exchange, authority_boost, exp_source
 ):
-    time.sleep(1)
     token = test_auth_token_exchange["access_token"]
     query_params = {
         "q": "cat",

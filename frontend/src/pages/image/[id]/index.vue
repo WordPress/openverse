@@ -290,7 +290,13 @@ watch(error, (err) => {
         <VMediaReuse :media="image" />
         <VMediaDetails :media="image" />
 
-        <VRelatedMedia v-if="image" media-type="image" :related-to="image.id" />
+        <ClientOnly>
+          <VRelatedMedia
+            v-if="image"
+            media-type="image"
+            :related-to="image.id"
+          />
+        </ClientOnly>
       </template>
     </template>
     <VBone

@@ -2,10 +2,6 @@ name: openverse/load-img
 description: Download and import Docker images from artifacts
 
 inputs:
-  run_id:
-    description: The ID of the current workflow run
-    required: true
-
   setup_images:
     default: "upstream_db ingestion_server catalog_indexer_worker catalog api api_nginx frontend"
     description: Space-separated list of image names
@@ -13,50 +9,34 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Checkout repository
-      uses: actions/checkout@v7
-
-    - name: Setup `pnpm`
-      uses: ./.github/actions/setup-env
-      with:
-        # We just need to be able to use `pnpm`. `npm` will fail on
-        # any `workspace:*` dependency which we have in the root `package.json`
-        setup_python: false
-        install_recipe: ""
-
-    - name: Install `@actions/artifact`
+    - name: Prepare artifact pattern
+      id: pattern
       shell: bash
+      env:
+        SETUP_IMAGES: ${{ inputs.setup_images }}
       run: |
-        # Pinned: v6 is ESM-only and its exports map has no CommonJS entry, so
-        # the `require()` in the script below fails with ERR_PACKAGE_PATH_NOT_EXPORTED.
-        pnpm install @actions/artifact@5.0.3 -w
+        read -ra images <<< "$SETUP_IMAGES"
+        if [[ ${#images[@]} -eq 1 ]]; then
+          # Braces around a single name would be matched literally.
+          pattern="${images[0]}"
+        else
+          pattern="{$(IFS=,; echo "${images[*]}")}"
+        fi
+        echo "pattern=$pattern" >> "$GITHUB_OUTPUT"
 
     - name: Download images
-      uses: actions/github-script@v9
+      uses: actions/download-artifact@v8
       with:
-        script: |
-          const { DefaultArtifactClient } = require('@actions/artifact')
-          const artifact = new DefaultArtifactClient()
-          const images = '${{ inputs.setup_images }}'.split(' ')
-          const [repositoryOwner, repositoryName] = '${{ github.repository }}'.split('/')
-          const findBy = {
-            repositoryOwner,
-            repositoryName,
-            workflowRunId: '${{ inputs.run_id }}',
-            token: '${{ github.token }}',
-          }
-          const workflowArtifacts = await artifact.listArtifacts({ findBy })
-          await Promise.all(
-            workflowArtifacts.artifacts
-              .filter((item) => images.includes(item.name))
-              .map((item) => artifact.downloadArtifact(item.id, { findBy, path: '/tmp' }))
-          )
-          console.log('Downloaded artifacts')
+        pattern: ${{ steps.pattern.outputs.pattern }}
+        path: /tmp
+        merge-multiple: true
 
     - name: Load images
       shell: bash
+      env:
+        SETUP_IMAGES: ${{ inputs.setup_images }}
       run: |
-        images=(${{ inputs.setup_images }});
+        read -ra images <<< "$SETUP_IMAGES"
         for image in "${images[@]}"; do
-          docker load --input /tmp/${image}.tar
+          docker load --input "/tmp/${image}.tar"
         done

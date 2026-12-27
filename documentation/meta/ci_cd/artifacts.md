@@ -25,10 +25,11 @@ The following artifacts are Docker images:
 - `openverse_db`
 
 All of these images are outputs of the
-[`build-images`](/meta/ci_cd/jobs/docker.md#build-images) job. These artifacts
-have little utility outside of the workflow and are primarily intended to be
-consumed by other jobs that need these images, to avoid building them
-repeatedly.
+[`build-images`](/meta/ci_cd/jobs/docker.md#build-images) and
+[`build-frontend-images`](/meta/ci_cd/jobs/docker.md#build-frontend-images)
+jobs. These artifacts have little utility outside of the workflow and are
+primarily intended to be consumed by other jobs that need these images, to avoid
+building them repeatedly.
 
 ## Logs
 

@@ -1,5 +1,6 @@
 import pook
 import pytest
+from asgiref.sync import async_to_sync
 
 from api.utils.search_context import SearchContext
 
@@ -8,7 +9,9 @@ pytestmark = pytest.mark.django_db
 
 
 def test_no_results(media_type_config):
-    search_context = SearchContext.build([], media_type_config.origin_index)
+    search_context = async_to_sync(SearchContext.build)(
+        [], media_type_config.origin_index
+    )
 
     assert search_context == SearchContext(list(), set())
 
@@ -55,7 +58,7 @@ def test_sensitive_text(
             f"{settings.ES_ENDPOINT}/{media_type_config.filtered_index}/_search",
             reply=500,
         ) as mock:
-            search_context = SearchContext.build(
+            search_context = async_to_sync(SearchContext.build)(
                 result_ids, media_type_config.origin_index
             )
             assert mock.total_matches == 0, (
@@ -63,7 +66,9 @@ def test_sensitive_text(
             )
         pook.off()
     else:
-        search_context = SearchContext.build(result_ids, media_type_config.origin_index)
+        search_context = async_to_sync(SearchContext.build)(
+            result_ids, media_type_config.origin_index
+        )
 
     assert search_context == SearchContext(
         [r.identifier for r in results],

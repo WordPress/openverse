@@ -1,7 +1,7 @@
 import django_redis
 import structlog
 from deepdiff import DeepHash
-from elasticsearch.dsl import Search
+from elasticsearch.dsl import AsyncSearch
 from redis.exceptions import ConnectionError
 
 
@@ -12,7 +12,7 @@ logger = structlog.get_logger(__name__)
 DEAD_LINK_MASK_TTL = 60 * 60 * 3
 
 
-def get_query_hash(s: Search) -> str:
+def get_query_hash(s: AsyncSearch) -> str:
     """
     Hash the search query using a deterministic algorithm.
 

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 import django_redis
 import structlog
-from django_redis.client.default import Redis
+from redis import Redis
 from redis.exceptions import ConnectionError
 
 
