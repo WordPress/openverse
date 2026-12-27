@@ -47,6 +47,50 @@ const handleChange = ({ checked }: { checked?: boolean }) => {
     </i18n-t>
 
     <h2>
+      {{ $t("privacy.principles.title") }}
+    </h2>
+    <p>
+      {{ $t("privacy.principles.content", { openverse: "Openverse" }) }}
+    </p>
+
+    <h2>
+      {{ $t("privacy.storedData.title") }}
+    </h2>
+    <h3>
+      {{ $t("privacy.storedData.stored.title") }}
+    </h3>
+    <p>
+      {{ $t("privacy.storedData.stored.intro", { openverse: "Openverse" }) }}
+    </p>
+    <ul>
+      <li>{{ $t("privacy.storedData.stored.recentSearches") }}</li>
+      <li>
+        {{
+          $t("privacy.storedData.stored.preferences", {
+            openverse: "Openverse",
+          })
+        }}
+      </li>
+      <li>
+        {{
+          $t("privacy.storedData.stored.analytics", {
+            openverse: "Openverse",
+          })
+        }}
+      </li>
+      <li>{{ $t("privacy.storedData.stored.logs") }}</li>
+    </ul>
+
+    <h3>
+      {{ $t("privacy.storedData.notStored.title") }}
+    </h3>
+    <p>
+      {{
+        $t("privacy.storedData.notStored.content", { openverse: "Openverse" })
+      }}
+    </p>
+
+    <h2>
       {{ $t("privacy.cookies.title") }}
     </h2>
     <p>
