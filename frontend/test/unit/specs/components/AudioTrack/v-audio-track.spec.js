@@ -166,4 +166,22 @@ describe("AudioTrack", () => {
     const { queryByTestId } = await render(VAudioTrack, options)
     expect(queryByTestId("error-message")).not.toBeInTheDocument()
   })
+
+  it("keeps role='application' on row layout and exposes slider role in full layout", async () => {
+    const activeMediaStore = useActiveMediaStore()
+    activeMediaStore.setMessage({ message: null })
+    options.global.stubs.VWaveform = false
+    options.props.layout = "row"
+    const { getByRole, unmount } = await render(VAudioTrack, options)
+    expect(getByRole("application")).toBeInTheDocument()
+    unmount()
+
+    options.props.layout = "full"
+    const fullView = await render(VAudioTrack, options)
+    const slider = fullView.getByRole("slider")
+    expect(slider).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringContaining("minutes")
+    )
+  })
 })

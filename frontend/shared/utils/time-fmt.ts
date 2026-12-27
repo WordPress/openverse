@@ -1,3 +1,45 @@
+export interface TimeParts {
+  hrs: number
+  mins: number
+  secs: number
+}
+
+/**
+ * Split a duration into integer hours, minutes, and seconds.
+ * Non-finite or negative values clamp to zero.
+ */
+export const splitTime = (duration: number, isMs = false): TimeParts => {
+  const rawSeconds = isMs ? duration / 1e3 : duration
+  if (!Number.isFinite(rawSeconds) || rawSeconds < 0) {
+    return { hrs: 0, mins: 0, secs: 0 }
+  }
+
+  const totalSeconds = Math.trunc(rawSeconds)
+  return {
+    hrs: Math.trunc(totalSeconds / 3600),
+    mins: Math.trunc((totalSeconds % 3600) / 60),
+    secs: totalSeconds % 60,
+  }
+}
+
+const formatUnit = (value: number, singular: string, plural: string) =>
+  `${value} ${value === 1 ? singular : plural}`
+
+/**
+ * Format a duration in seconds as spoken time units (e.g. "0 minutes 12 seconds")
+ * so screen readers do not misread "mm:ss" timestamps as time of day.
+ */
+export const spokenTimeFmt = (duration: number, isMs = false): string => {
+  const { hrs, mins, secs } = splitTime(duration, isMs)
+  const parts = []
+  if (hrs > 0) {
+    parts.push(formatUnit(hrs, "hour", "hours"))
+  }
+  parts.push(formatUnit(mins, "minute", "minutes"))
+  parts.push(formatUnit(secs, "second", "seconds"))
+  return parts.join(" ")
+}
+
 /**
  * Format the time as hh:mm:ss, dropping the hour part if it is zero. Unless
  * specified to be milliseconds, the duration is assumed to be in seconds.

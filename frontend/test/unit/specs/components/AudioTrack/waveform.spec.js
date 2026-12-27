@@ -43,4 +43,28 @@ describe("VWaveform", () => {
     const { container } = await render(VWaveform, options)
     expect(container.querySelectorAll("rect")).toHaveLength(peaksCount + 1)
   })
+
+  it("exposes slider role and spoken aria-valuetext for screen readers", async () => {
+    props.currentTime = 12
+    props.duration = 223
+    const { getByRole } = await render(VWaveform, options)
+
+    const slider = getByRole("slider")
+    expect(slider).toHaveAttribute(
+      "aria-valuetext",
+      "0 minutes 12 seconds of 3 minutes 43 seconds"
+    )
+    expect(slider).not.toHaveAttribute("aria-role")
+  })
+
+  it("announces position via polite live region when parent-controlled seeking is active", async () => {
+    props.currentTime = 12
+    props.duration = 223
+    props.isTabbable = false
+    props.isParentSeeking = true
+    const { getByText } = await render(VWaveform, options)
+
+    const liveRegion = getByText("0 minutes 12 seconds of 3 minutes 43 seconds")
+    expect(liveRegion).toHaveAttribute("aria-live", "polite")
+  })
 })
