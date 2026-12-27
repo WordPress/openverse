@@ -42,8 +42,9 @@ const resetForm = () => {
   description.value = ""
 }
 
+const config = useRuntimeConfig()
 const reportUrl = computed(() => {
-  const apiUrl = useRuntimeConfig().public.apiUrl
+  const apiUrl = config.public.apiUrl
   return `${apiUrl}v1/${mediaSlug(props.media.frontendMediaType)}/${props.media.id}/report/`
 })
 const dmcaFormUrl = computed(

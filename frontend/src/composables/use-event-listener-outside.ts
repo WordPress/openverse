@@ -35,6 +35,7 @@ export const useEventListenerOutside = ({
   shouldListenRef,
 }: Props) => {
   const boundEventRef = ref()
+  const { activeDialog } = useDialogStack()
 
   watch(
     [containerRef, triggerRef, shouldListenRef || ref(false)] as const,
@@ -70,7 +71,7 @@ export const useEventListenerOutside = ({
         }
         // Event is in the top-level dialog, so shouldn't be handled by the
         // parent dialogs
-        if (useDialogStack().activeDialog.value !== container.id) {
+        if (activeDialog.value !== container.id) {
           return
         }
 

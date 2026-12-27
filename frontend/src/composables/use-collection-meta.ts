@@ -16,6 +16,7 @@ export const useCollectionMeta = ({
   mediaType: SupportedMediaType
   t: Composer["t"]
 }) => {
+  const providerStore = useProviderStore()
   const pageTitle = computed(() => {
     const params = collectionParams.value
 
@@ -25,7 +26,7 @@ export const useCollectionMeta = ({
       }
 
       if (params.collection === "source") {
-        const sourceName = useProviderStore().getProviderName(
+        const sourceName = providerStore.getProviderName(
           params.source,
           mediaType
         )

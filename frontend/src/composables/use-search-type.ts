@@ -40,8 +40,10 @@ export default function useSearchType({
     $sendCustomEvent,
   } = useNuxtApp()
 
+  const searchStore = useSearchStore()
+
   const activeType = computed<SearchType>(() => {
-    return useSearchStore().searchType
+    return searchStore.searchType
   })
 
   const previousSearchType = ref(activeType.value)
@@ -72,7 +74,7 @@ export default function useSearchType({
     if (activeType.value === searchType) {
       return
     }
-    useSearchStore().setSearchType(searchType)
+    searchStore.setSearchType(searchType)
     previousSearchType.value = searchType
   }
 

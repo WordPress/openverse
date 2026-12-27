@@ -33,9 +33,8 @@ if (!attrs["aria-haspopup"] || attrs["aria-expanded"] === undefined) {
     "You should provide `aria-haspopup` and `aria-expanded` props to VSearchTypeButton."
   )
 }
-const label = computed(
-  () => useSearchType().getSearchTypeProps(props.searchType).label
-)
+const { getSearchTypeProps } = useSearchType()
+const label = computed(() => getSearchTypeProps(props.searchType).label)
 const { doneHydrating } = useHydrating()
 </script>
 

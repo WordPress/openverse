@@ -17,6 +17,7 @@ const plugin = {
   meta: { name: "@openverse", version: "0.0.0" },
   rules: {
     "analytics-configuration": rules["analytics-configuration"],
+    "no-composable-in-callback": rules["no-composable-in-callback"],
     "no-unexplained-disabled-test": rules["no-unexplained-disabled-test"],
     "translation-strings": rules["translation-strings"],
     "key-name-casing": rules["key-name-casing"],
@@ -51,6 +52,13 @@ Object.assign(plugin.configs, {
           "error",
           {
             reservedPropNames: ["width", "height"],
+          },
+        ],
+        "@openverse/no-composable-in-callback": [
+          "error",
+          {
+            // Stateless SVG sprite path helper, not a reactive Vue composable.
+            ignores: ["useSprite"],
           },
         ],
         "@openverse/no-unexplained-disabled-test": ["error"],
