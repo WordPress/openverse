@@ -92,7 +92,7 @@ useHead({ title: `${t("sources.title")} | Openverse` })
         show-external-icon
         :external-icon-size="6"
         has-icon-end
-        href="https://github.com/WordPress/openverse/issues/new?assignees=&labels=%F0%9F%9A%A6+status%3A+awaiting+triage%2C+%F0%9F%A7%B9+status%3A+ticket+work+required%2C+%E2%98%81%EF%B8%8F+provider%3A+any&template=new-source-suggestion.md&title=[Source+Suggestion]+Insert+source+name+here"
+        href="https://github.com/WordPress/openverse/issues/new?template=new_source_suggestion.yml"
       >
         {{ $t("sources.issueButton") }}
       </VButton>
