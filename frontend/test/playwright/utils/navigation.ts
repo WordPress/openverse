@@ -15,7 +15,14 @@ import {
   VIDEO,
 } from "#shared/constants/media"
 import type { Breakpoint } from "#shared/constants/screens"
+import { TESTING } from "#shared/constants/deploy-env"
+import type { FeatureState } from "#shared/constants/feature-flag"
 import { keycodes } from "#shared/constants/key-codes"
+import {
+  getDefaultFeatureStates,
+  getFeatureState,
+} from "#shared/utils/feature-flag"
+import type { FeatureFlagRecord, FlagName } from "#shared/types/feature-flag"
 
 import type { BrowserContext, Locator, Page } from "@playwright/test"
 
@@ -233,18 +240,23 @@ export const preparePageForTests = async (
     },
   }
   if (options.features) {
-    const features: Record<string, "on" | "off"> = {
-      fetch_sensitive: "off",
-      fake_sensitive: "off",
-      analytics: "on",
-      additional_search_types: "off",
+    const features: Record<string, FeatureState> = {
+      ...getDefaultFeatureStates(
+        featureData.features as Record<FlagName, FeatureFlagRecord>,
+        TESTING
+      ),
     }
     for (const [feature, status] of Object.entries(options.features)) {
       features[feature] = status
     }
     cookiesToSet.features = features
   } else {
-    cookiesToSet.features = { fetch_sensitive: "off" }
+    cookiesToSet.features = {
+      fetch_sensitive: getFeatureState(
+        featureData.features.fetch_sensitive as FeatureFlagRecord,
+        TESTING
+      ),
+    }
   }
 
   // Split sessionFeatures from cookie features when setting the cookies
@@ -253,7 +265,10 @@ export const preparePageForTests = async (
       featureData.features[name as keyof typeof featureData.features]
         .storage === "session"
     ) {
-      cookiesToSet.sessionFeatures = { [name]: value }
+      cookiesToSet.sessionFeatures = {
+        ...cookiesToSet.sessionFeatures,
+        [name]: value,
+      }
       delete cookiesToSet.features[name]
     }
   }

@@ -4,43 +4,9 @@ import { preparePageForTests } from "~~/test/playwright/utils/navigation"
 import featureData from "~~/feat/feature-flags.json"
 import { expectCheckboxState } from "~~/test/playwright/utils/assertions"
 
-import { DEPLOY_ENVS, type DeployEnv } from "#shared/constants/deploy-env"
-import {
-  DISABLED,
-  FLAG_STATUSES,
-  type FlagStatus,
-} from "#shared/constants/feature-flag"
-import type {
-  FeatureFlag,
-  FeatureFlagRecord,
-  FlagName,
-} from "#shared/types/feature-flag"
-
-const getFlagStatus = (
-  flag: FeatureFlagRecord,
-  deployEnv: DeployEnv
-): FlagStatus => {
-  if (typeof flag.status === "string") {
-    if (!FLAG_STATUSES.includes(flag.status as FlagStatus)) {
-      console.warn(`Invalid ${flag.description} flag status: ${flag.status}`)
-      return DISABLED
-    }
-    return flag.status as FlagStatus
-  } else {
-    const envIndex = DEPLOY_ENVS.indexOf(deployEnv)
-    for (let i = envIndex; i < DEPLOY_ENVS.length; i += 1) {
-      if (DEPLOY_ENVS[i] in flag.status) {
-        if (
-          !FLAG_STATUSES.includes(flag.status[DEPLOY_ENVS[i]] as FlagStatus)
-        ) {
-          return DISABLED
-        }
-        return flag.status[DEPLOY_ENVS[i]] as FlagStatus
-      }
-    }
-  }
-  return DISABLED
-}
+import { TESTING } from "#shared/constants/deploy-env"
+import { getFlagStatus } from "#shared/utils/feature-flag"
+import type { FeatureFlag, FlagName } from "#shared/types/feature-flag"
 
 /**
  * Ensure that the features to be tested are not out of sync with the feature flags.
@@ -52,7 +18,7 @@ const getFeaturesToTest = () => {
   } as const
   for (const [name, state] of Object.entries(testableFeatures)) {
     const flag = featureData.features[name as FlagName] as FeatureFlag
-    if (getFlagStatus(flag, "staging") !== "switchable") {
+    if (getFlagStatus(flag, TESTING) !== "switchable") {
       throw new Error(`Feature ${name} is not switchable`)
     }
     if (flag.defaultState !== state) {

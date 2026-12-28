@@ -6,17 +6,17 @@ import featureData from "~~/feat/feature-flags.json"
 
 import {
   COOKIE,
-  DISABLED,
-  ENABLED,
   FeatureState,
-  FLAG_STATUSES,
   FlagStatus,
-  OFF,
   ON,
   SESSION,
   SWITCHABLE,
 } from "#shared/constants/feature-flag"
-import { DEPLOY_ENVS, DeployEnv } from "#shared/constants/deploy-env"
+import { DeployEnv } from "#shared/constants/deploy-env"
+import {
+  getFeatureState as resolveFeatureState,
+  getFlagStatus as resolveFlagStatus,
+} from "#shared/utils/feature-flag"
 import type {
   FeatureFlag,
   FeatureFlagRecord,
@@ -54,55 +54,12 @@ interface FeatureGroup {
 export const getFlagStatus = (
   flag: FeatureFlagRecord,
   deploymentEnv: DeployEnv
-): FlagStatus => {
-  if (typeof flag.status === "string") {
-    if (!FLAG_STATUSES.includes(flag.status as FlagStatus)) {
-      warn(`Invalid ${flag.description} flag status: ${flag.status}`)
-      return DISABLED
-    }
-    return flag.status as FlagStatus
-  } else {
-    const envIndex = DEPLOY_ENVS.indexOf(deploymentEnv)
-    for (let i = envIndex; i < DEPLOY_ENVS.length; i += 1) {
-      if (DEPLOY_ENVS[i] in flag.status) {
-        if (
-          !FLAG_STATUSES.includes(flag.status[DEPLOY_ENVS[i]] as FlagStatus)
-        ) {
-          warn(
-            `Invalid ${flag.description} flag status: ${flag.status[DEPLOY_ENVS[i]]}`
-          )
-          return DISABLED
-        }
-        return flag.status[DEPLOY_ENVS[i]] as FlagStatus
-      }
-    }
-  }
-  return DISABLED
-}
+): FlagStatus => resolveFlagStatus(flag, deploymentEnv, warn)
 
-/**
- * Get the state of the feature based on the status of the feature flag and the
- * preferences of the user.
- *
- * @param flag - the flag for which to get the state
- * @param deploymentEnv - the current deployment environment
- */
 const getFeatureState = (
   flag: FeatureFlag | FeatureFlagRecord,
   deploymentEnv: DeployEnv
-): FeatureState => {
-  const status = getFlagStatus(flag, deploymentEnv)
-  if (status === SWITCHABLE) {
-    if ("preferredState" in flag) {
-      return (flag.preferredState as FeatureState) ?? flag.defaultState ?? OFF
-    }
-    return flag.defaultState ?? OFF
-  }
-  if (status === ENABLED) {
-    return ON
-  }
-  return OFF
-}
+): FeatureState => resolveFeatureState(flag, deploymentEnv, warn)
 
 export const initializeFlagState = (deploymentEnv: DeployEnv) => {
   // Resolve the status of the feature flags based on the current environment
