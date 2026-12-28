@@ -151,6 +151,7 @@ pgid_file="/tmp/ov-pgid-$$-${RANDOM}.pid"
 exec_args=("${shared_args[@]}" --env "OV_PGID_FILE=$pgid_file")
 child_pid=""
 
+# shellcheck disable=SC2329 # Invoked indirectly via trap handlers below.
 forward_signal() {
   local sig="$1"
   local exit_code="$2"
