@@ -34,46 +34,56 @@ test.describe("search query on CSR", () => {
       await preparePageForTests(page, breakpoint)
     })
 
-    test("q query parameter is set as the search term", async ({ page }) => {
-      await goToSearchTerm(page, "cat", { mode: "CSR" })
+    test(
+      "q query parameter is set as the search term",
+      { tag: "@deployment-smoketest" },
+      async ({ page }) => {
+        await goToSearchTerm(page, "cat", { mode: "CSR" })
 
-      await expect(getHeaderSearchbar(page)).toHaveValue("cat")
-      await expect(page).toHaveURL("search?q=cat")
-    })
+        await expect(getHeaderSearchbar(page)).toHaveValue("cat")
+        await expect(page).toHaveURL("search?q=cat")
+      }
+    )
 
-    test("selecting `audio` on homepage, you can search for audio", async ({
-      page,
-    }) => {
-      await goToSearchTerm(page, "cat", { searchType: AUDIO, mode: "CSR" })
+    test(
+      "selecting `audio` on homepage, you can search for audio",
+      { tag: "@deployment-smoketest" },
+      async ({ page }) => {
+        await goToSearchTerm(page, "cat", { searchType: AUDIO, mode: "CSR" })
 
-      await expect(getHeaderSearchbar(page)).toHaveValue("cat")
+        await expect(getHeaderSearchbar(page)).toHaveValue("cat")
 
-      await expect(page).toHaveURL("search/audio?q=cat")
-    })
+        await expect(page).toHaveURL("search/audio?q=cat")
+      }
+    )
 
-    test("url filter parameters not used by current mediaType are discarded", async ({
-      page,
-    }) => {
-      await goToSearchTerm(page, "cat", {
-        searchType: IMAGE,
-        query: "category=photograph",
-      })
+    test(
+      "url filter parameters not used by current mediaType are discarded",
+      { tag: "@deployment-smoketest" },
+      async ({ page }) => {
+        await goToSearchTerm(page, "cat", {
+          searchType: IMAGE,
+          query: "category=photograph",
+        })
 
-      await changeSearchType(page, AUDIO)
-      await expect(page).toHaveURL("/search/audio?q=cat")
-    })
+        await changeSearchType(page, AUDIO)
+        await expect(page).toHaveURL("/search/audio?q=cat")
+      }
+    )
 
-    test("url filter types not used by current mediaType are discarded", async ({
-      page,
-    }) => {
-      await goToSearchTerm(page, "cat", {
-        searchType: IMAGE,
-        query: "aspect_ratio=tall",
-      })
+    test(
+      "url filter types not used by current mediaType are discarded",
+      { tag: "@deployment-smoketest" },
+      async ({ page }) => {
+        await goToSearchTerm(page, "cat", {
+          searchType: IMAGE,
+          query: "aspect_ratio=tall",
+        })
 
-      await changeSearchType(page, AUDIO)
-      await expect(page).toHaveURL("/search/audio?q=cat")
-    })
+        await changeSearchType(page, AUDIO)
+        await expect(page).toHaveURL("/search/audio?q=cat")
+      }
+    )
 
     test("can search for a different term", async ({ page }) => {
       await goToSearchTerm(page, "cat", { searchType: IMAGE })

@@ -6,30 +6,38 @@ import { t } from "~~/test/playwright/utils/i18n"
 
 test.describe.configure({ mode: "parallel" })
 
-test("sources table has links to source pages", async ({ page }) => {
-  await preparePageForTests(page, "xl")
-  await page.goto("/sources")
-  await page
-    .getByRole("cell", { name: "Flickr", exact: true })
-    .getByRole("link")
-    .click()
-  await page.waitForURL("/image/collection?source=flickr")
+test(
+  "sources table has links to source pages",
+  { tag: "@deployment-smoketest" },
+  async ({ page }) => {
+    await preparePageForTests(page, "xl")
+    await page.goto("/sources")
+    await page
+      .getByRole("cell", { name: "Flickr", exact: true })
+      .getByRole("link")
+      .click()
+    await page.waitForURL("/image/collection?source=flickr")
 
-  await expect(getH1(page, "Flickr")).toBeVisible()
-})
+    await expect(getH1(page, "Flickr")).toBeVisible()
+  }
+)
 
 // Tests the fix for https://github.com/WordPress/openverse/issues/4724
-test("sources table can be sorted multiple times", async ({ page }) => {
-  await preparePageForTests(page, "xl")
-  await page.goto("/sources")
+test(
+  "sources table can be sorted multiple times",
+  { tag: "@deployment-smoketest" },
+  async ({ page }) => {
+    await preparePageForTests(page, "xl")
+    await page.goto("/sources")
 
-  const totalItems = page
-    .getByRole("columnheader", { name: t("sources.providers.item") })
-    .first()
-  await totalItems.click()
-  await totalItems.click()
-  await totalItems.click()
+    const totalItems = page
+      .getByRole("columnheader", { name: t("sources.providers.item") })
+      .first()
+    await totalItems.click()
+    await totalItems.click()
+    await totalItems.click()
 
-  const firstRow = page.getByRole("row", { name: "Flickr" })
-  await expect(firstRow).toBeVisible()
-})
+    const firstRow = page.getByRole("row", { name: "Flickr" })
+    await expect(firstRow).toBeVisible()
+  }
+)
