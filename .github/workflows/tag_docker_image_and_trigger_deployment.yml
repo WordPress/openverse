@@ -26,7 +26,7 @@ jobs:
     env:
       # Do not split this into multiple lines, it will not work:
       # https://github.com/WordPress/openverse/pull/3789#pullrequestreview-1876525552
-      APP_NAME: ${{ startsWith(github.ref_name, 'api-') && 'api' || startsWith(github.ref_name, 'ingestion_server-') && 'ingestion_server' || startsWith(github.ref_name, 'catalog-') && 'catalog' || startsWith(github.ref_name, 'frontend-') && 'frontend' }}
+      APP_NAME: ${{ startsWith(github.ref_name, 'api-') && 'api' || startsWith(github.ref_name, 'catalog-') && 'catalog' || startsWith(github.ref_name, 'frontend-') && 'frontend' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -122,7 +122,7 @@ jobs:
           title: Publish changelog for ${{ github.ref_name }}
           # Add labels to pass CI
           labels: |
-            🧱 stack: ${{ env.APP_NAME == 'ingestion_server' && 'ingestion server' || env.APP_NAME }}
+            🧱 stack: ${{ env.APP_NAME }}
             🌟 goal: addition
             📄 aspect: text
             🟩 priority: low

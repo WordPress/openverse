@@ -35,7 +35,7 @@ from common.constants import (
 from common.elasticsearch import get_es_host
 from common.sensors.utils import is_concurrent_with_any
 from common.slack import send_alert, send_message
-from legacy_data_refresh.data_refresh_types import DATA_REFRESH_CONFIGS
+from data_refresh.data_refresh_types import DATA_REFRESH_CONFIGS
 
 
 logger = logging.getLogger(__name__)
@@ -194,16 +194,15 @@ _SHARED_DAG_ARGS = {
 }
 
 
-_DATA_REFRESH_DAG_IDS = []
-for config in DATA_REFRESH_CONFIGS.values():
-    _DATA_REFRESH_DAG_IDS += [config.dag_id, config.filtered_index_dag_id]
+def get_data_refresh_dag_ids(env: Environment) -> list[str]:
+    return [f"{env}_{config.dag_id}" for config in DATA_REFRESH_CONFIGS.values()]
 
 
 for env in ENVIRONMENTS:
 
     @dag(dag_id=_DAG_ID.format(env=env), **_SHARED_DAG_ARGS)
     def cluster_healthcheck_dag():
-        is_data_refresh_running = is_concurrent_with_any(_DATA_REFRESH_DAG_IDS)
+        is_data_refresh_running = is_concurrent_with_any(get_data_refresh_dag_ids(env))
 
         es_host = get_es_host(env)
         healthcheck_response = ping_healthcheck(env, es_host)

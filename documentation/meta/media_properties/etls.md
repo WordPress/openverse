@@ -27,7 +27,7 @@ ES[(Elasticsearch)]
     C --> B(Batched update):::ETL --> C
     end
 
-    subgraph IS [Ingestion Server]
+    subgraph DR [Data refresh in Airflow]
     %% ETLs
     ING(Deleted media removal):::ETL
     IC2(Index constraints):::ETL
@@ -65,7 +65,7 @@ ES[(Elasticsearch)]
 
 %% Style definitions
     style AF fill:#00c7d4
-    style IS fill:#ffc83d
+    style DR fill:#ffc83d
     style DJA fill:orange
     style F fill:lightgreen
     classDef ETL fill:#fa7def
@@ -136,28 +136,27 @@ updates may be automated (such as the popularity refresh process) or manual
 ### Deleted media removal
 
 Presently, we
-[filter out deleted media from each of the primary media tables](https://github.com/WordPress/openverse/blob/b4ab20cdb220f442949d9c06a99ced5e80c1e1e1/ingestion_server/ingestion_server/queries.py#L173-L182)
+[filter out deleted media from each of the primary media tables](https://github.com/WordPress/openverse/tree/main/catalog/dags/data_refresh/queries.py)
 while the `SELECT {columns} FROM {upstream_table}` query is being run.
 
 ### Cleaning & filtering
 
 We also iterate through the copied data in batches and update the values in the
 new table based on several cleaning/filtering steps (all of which can be seen in
-the ingestion server's
-[cleanup definitions](https://github.com/WordPress/openverse/tree/main/ingestion_server/ingestion_server/cleanup.py)).
+the data refresh's
+[`alter_data` module](https://github.com/WordPress/openverse/tree/main/catalog/dags/data_refresh/alter_data.py)).
 At present, these operations include:
 
-- Ensuring URLs have a scheme
 - Filtering tags out (similar to
   [the `MediaStore` transformations](#mediastore-transformations))
 - Filtering machine-generated tags below a certain confidence value
 
 ### Index constraints (API)
 
-Once the ingestion server data is copied and cleaned/filtered, the API indices
-are applied to the new table. There are several more indices on the API than on
-the catalog database, many of which are for query optimization. These include
-(all are `btree` unless specified):
+Once the data is copied and cleaned/filtered, the API indices are applied to the
+new table. There are several more indices on the API than on the catalog
+database, many of which are for query optimization. These include (all are
+`btree` unless specified):
 
 - Category
 - Foreign identifier
@@ -169,12 +168,12 @@ the catalog database, many of which are for query optimization. These include
 
 An additional filtering step happens when the records are indexed from the API
 database into Elasticsearch. In addition to the filtering of
-[sensitive terms using two separate indices](/catalog/reference/DAGs.md#create_filtered_media_type_index)
+[sensitive terms using two separate indices](/catalog/reference/DAGs.md#environment_media_type_data_refresh)
 and
-[deleted media](https://github.com/WordPress/openverse/blob/b1a1f6eb711a3d6999b2d2bbe4b8cc1d1435c3fa/ingestion_server/ingestion_server/indexer.py#L121),
+[deleted media](https://github.com/WordPress/openverse/tree/main/indexer_worker/indexer_worker/queries.py),
 there are also transformations that occur when constructing the ES documents.
 The
-[exhaustive list can be seen in the `elasticsearch_models` module](https://github.com/WordPress/openverse/tree/main/ingestion_server/ingestion_server/elasticsearch_models.py),
+[exhaustive list can be seen in the `elasticsearch_models` module](https://github.com/WordPress/openverse/tree/main/indexer_worker/indexer_worker/elasticsearch_models.py),
 which includes:
 
 #### Common
@@ -224,9 +223,9 @@ generation code
 
 ## Proposed
 
-The projects #430, #431, and #3925 all intend to modify the above process. Below
-is the diagram of what this process might look like after all steps are taken.
-Most blocks reference the same sections above, with the exception being
+The projects #430 and #431 both intend to modify the above process. Below is the
+diagram of what this process might look like after all steps are taken. Most
+blocks reference the same sections above, with the exception being
 [Deleted media & tag filtering](#deleted-media--tag-filtering).
 
 ```{mermaid}
@@ -302,8 +301,7 @@ ES[(Elasticsearch)]
 ### Deleted media & tag filtering
 
 The data normalization project (#430) intends to remove the
-[cleanup steps](#cleaning--filtering) from the ingestion server. Subsequent
-ingestion server removal project (#3925) will remove the ingestion server
-entirely. This will be fleshed out more as part of #4456, but the _filtering_
-steps (e.g. demographic tags, tags below a confidence level, etc.) will be
-present within the pipeline prior to the API indexing values into Elasticsearch.
+[cleanup steps](#cleaning--filtering) from the data refresh. This will be
+fleshed out more as part of #4456, but the _filtering_ steps (e.g. demographic
+tags, tags below a confidence level, etc.) will be present within the pipeline
+prior to the API indexing values into Elasticsearch.

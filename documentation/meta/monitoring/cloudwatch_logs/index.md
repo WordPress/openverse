@@ -26,8 +26,8 @@ tools for long term metrics monitoring[^monitoring-ip].
     CloudWatch to the best of our ability.
 
 ```{note}
-This documentation only applies to the Openverse Django API, the ingestion server,
-and the Nuxt frontend. Openverse's catalog (Airflow) does not send logs to CloudWatch.
+This documentation only applies to the Openverse Django API and the Nuxt
+frontend. Openverse's catalog (Airflow) does not send logs to CloudWatch.
 To find logs for Airflow DAG runs, you need to look in Airflow itself, which manages
 logs all on its own.
 ```
@@ -89,8 +89,7 @@ For ECS, the streams have the following pattern:
 ecs/<container name>/<task id>
 ```
 
-For EC2, the log stream name is simply the instance identifier. Notably, the
-ingestion server has separate log groups for the workers and the coordinator.
+For EC2, the log stream name is simply the instance identifier.
 
 To query logs for a specific ECS task or EC2 instance, query its corresponding
 log stream.
@@ -99,10 +98,7 @@ To query the logs for an entire application over a given time period, ignore the
 task IDs entirely, and simply query the full log group. This is especially
 useful if you know that an event happened within a particular period of time but
 do not know the task or EC2 instance identifier and therefore which specific log
-stream to query. Because the ingestion server splits its logs in two separate
-groups, **it is not possible to query all logs for the ingestion server in a
-single query.** You will need to separately query both the ingestion server and
-work log groups for the environment.
+stream to query.
 
 To query all logs for a log group, go to the log group page and click the orange
 "Search log group" button in the upper right-hand corner.

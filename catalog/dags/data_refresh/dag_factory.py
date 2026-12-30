@@ -247,9 +247,12 @@ def create_data_refresh_dag(
             es_host=es_host,
             environment="{{ var.value.ENVIRONMENT }}",
             target_environment=target_environment,
+            media_type=data_refresh_config.media_type,
+            table_name=data_refresh_config.table_mapping.temp_table_name,
             target_index=target_index_name,
             filtered_target_index=filtered_index_name,
-            data_refresh_config=data_refresh_config,
+            poke_interval=data_refresh_config.reindex_poke_interval,
+            timeout=data_refresh_config.indexer_worker_timeout,
         )
 
         filtered_index = filter_sensitive_documents(

@@ -17,7 +17,6 @@ PREK_VERSION := "0.5.10"
     cd docker/es && just
     cd catalog && just
     cd api && just
-    cd ingestion_server && just
     cd indexer_worker && just
     cd frontend && just
     cd automations/python && just
@@ -213,7 +212,6 @@ env:
     just _env docker/minio/env.template docker/minio/.env
     # First-party services
     just _env catalog/env.template catalog/.env
-    just _env ingestion_server/env.template ingestion_server/.env
     just _env indexer_worker/env.template indexer_worker/.env
     just _env api/env.template api/.env
 
@@ -231,7 +229,6 @@ export CATALOG_AIRFLOW_VERSION := `just catalog/airflow-version`
 export INDEXER_WORKER_PY_VERSION := `just indexer_worker/py-version`
 export API_PY_VERSION := `just api/py-version`
 export API_UV_HASH := `just api/uv-hash`
-export INGESTION_PY_VERSION := `just ingestion_server/py-version`
 export FRONTEND_NODE_VERSION := `just frontend/node-version`
 export FRONTEND_PNPM_VERSION := `just frontend/pnpm-version`
 export PGCLI_VERSION := `just api/pgcli-version`
@@ -246,7 +243,6 @@ versions:
     catalog_airflow_version=$(just catalog/airflow-version)
     api_py_version=$(just api/py-version)
     api_uv_hash=$(just api/uv-hash)
-    ingestion_py_version=$(just ingestion_server/py-version)
     indexer_worker_py_version=$(just indexer_worker/py-version)
     frontend_node_version=$(just frontend/node-version)
     frontend_pnpm_version=$(just frontend/pnpm-version)
@@ -257,7 +253,7 @@ versions:
 [positional-arguments]
 dc *args:
     @{{ if IS_CI != "" { "just env >&2" } else { "true" } }}
-    env COMPOSE_PROFILES="{{ env_var_or_default("COMPOSE_PROFILES", "api,ingestion_server,frontend,catalog") }}" docker compose {{ DOCKER_FILE }} "$@"
+    env COMPOSE_PROFILES="{{ env_var_or_default("COMPOSE_PROFILES", "api,frontend,catalog") }}" docker compose {{ DOCKER_FILE }} "$@"
 
 # Build all (or specified) services
 [positional-arguments]
@@ -288,7 +284,6 @@ up *flags: env && ps
 # Also see `wait-up` recipe in sub-justfiles
 # Wait for all services to be up
 wait-up: up
-    just ingestion_server/wait-up
     just api/wait-up
     just frontend/wait-up
 
@@ -395,10 +390,6 @@ c:
 # alias for `just documentation/live`, 's' for Sphinx
 s:
     just documentation/live
-
-# alias for `just ingestion_server/up`
-i:
-    just ingestion_server/up
 
 # alias for `just frontend/run dev`
 f:

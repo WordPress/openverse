@@ -1,4 +1,4 @@
-exclude: Pipfile\.lock|migrations|\.idea|node_modules|\.snap
+exclude: migrations|\.idea|node_modules|\.snap
 
 repos:
   - repo: local # More local hooks are defined at the bottom.

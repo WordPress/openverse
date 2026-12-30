@@ -15,12 +15,10 @@ Follow the [general setup guide](/general/general_setup.md) to set up `ov`.
    ```
 
    The `api/up` recipe orchestrates the following services: `cache`, `db`,
-   `upstream_db`, `es`, `indexer_worker`, `ingestion_server`, `web` and `proxy`.
+   `upstream_db`, `es`, `catalog_indexer_worker`, `web` and `proxy`.
 
    Now you should be able to access the following endpoints:
 
-   - the list of ingestion jobs on
-     [http://localhost:50281/task](http://localhost:50281/task)
    - the API documentation on [http://localhost:50280](http://localhost:50280)
 
 1. Load the sample data. This step can take a few minutes to complete.
