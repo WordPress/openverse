@@ -71,9 +71,9 @@ class Register(APIView):
         > ℹ️ **NOTE:** Some hosting providers, including Hetzner, are behind a bot
         > check. Registering from a server there fails with a 403 and a "Just a
         > moment..." page (the response has a `cf-mitigated: challenge` header).
-        > Register from your own computer instead. On Hetzner, you can then use
-        > the credentials on your server to get an access token. Send the token
-        > with every request for images or audio. If your server is with another
+        > Register from your own computer instead. Once you have the credentials,
+        > you can use your app on Hetzner servers if you send an access token with
+        > every request for images or audio. If your server is with another
         > provider and can't get a token, email openverse@wordpress.org.
         """
 
