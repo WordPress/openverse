@@ -13,20 +13,22 @@ on:
       - labeled
       - unlabeled
 
+# Each added label starts a run. Only the newest one matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  # Extract the current label list by group
-  get_label_groups:
-    name: Get label groups
+  # This name is a required check in the branch protection of `main`, which is set
+  # in the infrastructure repository.
+  check_labels:
+    name: Check PR labels
     runs-on: ubuntu-latest
-    outputs:
-      aspect: ${{ steps.get_groups.outputs.aspect }}
-      goal: ${{ steps.get_groups.outputs.goal }}
-      priority: ${{ steps.get_groups.outputs.priority }}
-      stack: ${{ steps.get_groups.outputs.stack }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # Extract the current label list by group
       - name: Get label groups
         id: get_groups
         env:
@@ -34,54 +36,36 @@ jobs:
         working-directory: automations/python/workflows
         run: python get_label_groups.py
 
-  # List of aspect labels: https://github.com/WordPress/openverse/labels?q=aspect
-  check_aspect_label:
-    name: Check aspect label
-    runs-on: ubuntu-latest
-    needs:
-      - get_label_groups
-    steps:
+      # `!cancelled()` runs every check even if one fails, to report all missing labels.
+
+      # List of aspect labels: https://github.com/WordPress/openverse/labels?q=aspect
       - name: Check aspect label
-        uses: docker://agilepathway/pull-request-label-checker:latest
+        if: ${{ !cancelled() }}
+        uses: docker://agilepathway/pull-request-label-checker:v1.6.115
         with:
-          any_of: ${{ needs.get_label_groups.outputs.aspect }}
+          any_of: ${{ steps.get_groups.outputs.aspect }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
 
-  # List of goal labels: https://github.com/WordPress/openverse/labels?q=goal
-  check_goal_label:
-    name: Check goal label
-    runs-on: ubuntu-latest
-    needs:
-      - get_label_groups
-    steps:
+      # List of goal labels: https://github.com/WordPress/openverse/labels?q=goal
       - name: Check goal label
+        if: ${{ !cancelled() }}
         uses: docker://agilepathway/pull-request-label-checker:v1.6.115
         with:
-          one_of: ${{ needs.get_label_groups.outputs.goal }}
+          one_of: ${{ steps.get_groups.outputs.goal }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
 
-  # List of priority labels: https://github.com/WordPress/openverse/labels?q=priority
-  check_priority_label:
-    name: Check priority label
-    runs-on: ubuntu-latest
-    needs:
-      - get_label_groups
-    steps:
+      # List of priority labels: https://github.com/WordPress/openverse/labels?q=priority
       - name: Check priority label
+        if: ${{ !cancelled() }}
         uses: docker://agilepathway/pull-request-label-checker:v1.6.115
         with:
-          one_of: ${{ needs.get_label_groups.outputs.priority }}
+          one_of: ${{ steps.get_groups.outputs.priority }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
 
-  # List of stack labels: https://github.com/WordPress/openverse/labels?q=stack
-  check_stack_label:
-    name: Check stack label
-    runs-on: ubuntu-latest
-    needs:
-      - get_label_groups
-    steps:
+      # List of stack labels: https://github.com/WordPress/openverse/labels?q=stack
       - name: Check stack label
+        if: ${{ !cancelled() }}
         uses: docker://agilepathway/pull-request-label-checker:v1.6.115
         with:
-          any_of: ${{ needs.get_label_groups.outputs.stack }}
+          any_of: ${{ steps.get_groups.outputs.stack }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
