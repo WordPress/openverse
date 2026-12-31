@@ -75,6 +75,9 @@ SPECTACULAR_SETTINGS = {
                 Authorization: Bearer <access_token>
                 ```
 
+                To delete your application and registration details, email
+                openverse@wordpress.org from the address you registered with.
+
                 ### Rate limits
 
                 Openverse endpoints are rate limited. Without an API key, you can
