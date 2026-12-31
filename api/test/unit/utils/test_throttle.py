@@ -340,3 +340,18 @@ def test_rate_limit_headers_when_no_scope(
             assert response.status_code == 200
             # Headers are not set if Redis cannot cache request history.
             assert not headers
+
+
+@pytest.mark.parametrize(
+    ("address", "ident"),
+    [
+        ("192.0.2.10", "192.0.2.10"),
+        ("2001:db8:1:2:aaaa::1", "2001:db8:1:2::"),
+        ("2001:db8:1:2:bbbb::2", "2001:db8:1:2::"),
+        ("2001:db8:1:3::1", "2001:db8:1:3::"),
+    ],
+)
+def test_ipv6_clients_are_identified_by_network(request_factory, address, ident):
+    request = request_factory.get("/", REMOTE_ADDR=address)
+
+    assert throttle.BurstRateThrottle().get_ident(request) == ident
