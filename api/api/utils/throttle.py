@@ -1,5 +1,5 @@
 import abc
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 
 from django.conf import settings
 from rest_framework.throttling import SimpleRateThrottle as BaseSimpleRateThrottle
@@ -80,6 +80,23 @@ class SimpleRateThrottle(BaseSimpleRateThrottle, metaclass=abc.ABCMeta):
             return False
 
         return application.client_id and application.verified
+
+    def get_ident(self, request):
+        """
+        Identify IPv6 clients by their /64 network.
+
+        A single server or home connection usually gets a whole /64, so it could
+        use a new address for each request.
+        """
+        ident = super().get_ident(request)
+        try:
+            address = ip_address(ident)
+        except ValueError:
+            return ident
+
+        if address.version == 6:
+            return str(ip_network((address, 64), strict=False).network_address)
+        return ident
 
     def get_cache_key(self, request, view):
         return self.cache_format % {
