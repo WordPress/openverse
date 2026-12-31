@@ -193,11 +193,13 @@ class OpenverseReferrerAnonThumbnailRateThrottle(AbstractOpenverseReferrerRateTh
     scope = "ov_referrer_thumbnail"
 
 
-class TenPerDay(AbstractAnonRateThrottle):
+class TenPerDay(SimpleRateThrottle):
+    scope = "tenperday"
     rate = "10/day"
 
 
 class OnePerSecond(AbstractAnonRateThrottle):
+    scope = "onepersecond"
     rate = "1/second"
 
 

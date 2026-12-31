@@ -336,3 +336,17 @@ def test_pagination_depth_privileges(
         # When privileged, the request errors on bad request, rather than unauthorized
         # maybe we should just always use bad request instead?
         assert res.status_code == 400
+
+
+def test_registration_limit_applies_to_all_clients(api_client):
+    for idx in range(11):
+        res = api_client.post(
+            "/v1/auth_tokens/register/",
+            {
+                "name": f"Throttle test {idx}",
+                "description": "A key for testing the registration limit.",
+                "email": f"example{idx}@example.org",
+            },
+            headers={"Referrer": "openverse.org"},
+        )
+        assert res.status_code == (429 if idx == 10 else 201)
