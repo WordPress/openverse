@@ -1,43 +1,58 @@
 # Deleting API applications
 
-Use this procedure for both application closures and requests to delete
-registration data. Reply to requests about personal data or GDPR within one
-month of receiving them.
+People who registered for an API key can ask us to close their application or to
+delete their personal data. Handle both the same way: once an application is
+closed, we have no reason to keep its owner's email address.
 
-1. Check the Openverse inbox every week, including the Spam folder.
-2. In Django admin, open "O auth2 registrations". Find the requested application
-   by client ID or email. Check the exact registered address and client ID. If
-   the link is missing or ambiguous, stop and ask an API maintainer to reconcile
-   the records. Never choose an application by name alone.
-3. Start a **new email** to the address in the registration. Ignore the original
-   message's Reply-To and CC fields. List only the requested applications and
-   their client IDs. Explain that deletion permanently removes the credentials
-   and ask the owner to reply confirming the specific client IDs. Never ask for
-   a client secret or identification document.
-4. Wait for an explicit reply from the registered address in that new thread.
-   Without confirmation, leave the records unchanged. If the owner wants to add
-   another application, repeat the check for that application.
-5. Reopen the registration and compare the address and client ID with the
-   confirmation. Stop if either changed. Select "Delete" and check the client ID
-   again before confirming. This cannot be undone.
-6. Check the Openverse inbox for the deletion receipt. Keep the client ID and
-   deletion time with the request. If delivery failed, send the receipt manually
-   to the registered address and retain a copy.
+Reply to requests about personal data or GDPR within one month of receiving
+them, because the law requires it. Other requests have no legal deadline.
 
-Forward requests about WordPress.org accounts, legal complaints, ownership
-disputes and requests that you think we should refuse to `dpo@wordpress.org`.
+1. Check the Openverse inbox every week, including the Spam folder. A request
+   counts as received even if it was marked as spam.
+2. In Django admin, open "O auth2 registrations" and search for the client ID or
+   email address. If the person has other registrations that they didn't
+   mention, ask whether to delete those too.
+3. Check that the request came from the registered email address. That is enough
+   proof in most cases, so don't ask for an identity document: it would give us
+   more personal data to protect. If something looks wrong,
+   [ask for confirmation](#when-to-ask-for-confirmation) first.
+4. Open the registration, check the client ID and select "Delete". This also
+   deletes the application and its access tokens, and can't be undone. If there
+   is no "Delete" button, ask a developer. Admin hides it for the applications
+   that Openverse itself uses, and when it can't tell which application belongs
+   to the registration.
+5. Check that a copy of the confirmation email arrived in the Openverse inbox,
+   and keep it. It is our proof of the deletion. If admin says that an email
+   wasn't sent, send it yourself.
+
+Forward requests about WordPress.org accounts, legal complaints, and requests
+that you think we should refuse to `dpo@wordpress.org`. Openverse can't delete
+WordPress.org accounts, and refusing a request is a legal decision.
+
+## When to ask for confirmation
+
+Ask for confirmation if:
+
+- the request came from a different address than the registered one
+- replies would go to a different address than the sender's
+- it isn't clear which application the person means
+
+Send a new email to the registered address, list the client IDs, and ask the
+owner to confirm. Don't reply to the original message, because the reply could
+go to someone who is pretending to be the owner.
+
+We don't do this for every request. It delays genuine ones, and the owner finds
+out about a wrong deletion from the confirmation email and can register again.
+
+If nobody replies within a week, send a reminder. Don't delete anything without
+a reply. If the request is about personal data, ask `dpo@wordpress.org` what to
+do before the month is over.
 
 ## After restoring a database backup
 
-Before reopening API access, review the deletion receipts and manual records
-since the backup. Repeat a deletion only when the restored client ID and
-registered address match the record. Skip absent clients. A new application can
-reuse the same name and email. Leave it intact if its client ID differs.
+Restoring a backup brings deleted registrations back. Find the confirmation
+emails sent since the backup was made, and delete those registrations again
+before reopening the API, so that the deleted credentials don't work.
 
-## Check the procedure in staging
-
-Use test mailboxes and disposable applications. Check that an unconfirmed
-request, a different Reply-To address and a reply confirming a different ID
-never authorize deletion. Confirm one of two applications sharing an address and
-verify that only its credentials stop working. Reuse its name with a new client
-ID and check that replaying the old receipt leaves the new client intact.
+Match them by client ID, not by name. Names can be reused after a deletion, so a
+registration with the same name can be a new one that we should keep.
