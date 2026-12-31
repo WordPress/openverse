@@ -20,7 +20,8 @@ them, because the law requires it. Other requests have no legal deadline.
    deletes the application and its access tokens, and can't be undone. If there
    is no "Delete" button, ask a developer. Admin hides it for the applications
    that Openverse itself uses, and when it can't tell which application belongs
-   to the registration.
+   to the registration. It also hides it if your account doesn't have permission
+   to delete both registrations and throttled applications.
 5. Check that a copy of the confirmation email arrived in the Openverse inbox,
    and keep it. It is our proof of the deletion. If admin says that an email
    wasn't sent, send it yourself.
