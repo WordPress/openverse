@@ -12,6 +12,23 @@ curl \\
   "{ORIGIN}/v1/auth_tokens/register/"
 """  # noqa: E501
 
+auth_delete_application_curl = f"""
+# Delete the application that the access token belongs to
+curl \\
+  -X DELETE \\
+  -H "Authorization: Bearer <Openverse API token>" \\
+  "{ORIGIN}/v1/auth_tokens/application/"
+"""
+
+auth_request_deletion_curl = f"""
+# Request links to delete your applications
+curl \\
+  -X POST \\
+  -H "Content-Type: application/json" \\
+  -d '{{"email": "user@example.com"}}' \\
+  "{ORIGIN}/v1/auth_tokens/delete/"
+"""
+
 auth_token_curl = f"""
 # Get an access token token
 curl \\

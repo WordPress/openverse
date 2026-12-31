@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Delete an Openverse API application</title>
+    <style>
+      body {
+        max-width: 40rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        font-family: sans-serif;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+      button {
+        padding: 0.75rem 1.25rem;
+        border: 0;
+        border-radius: 0.25rem;
+        background: #b32d2e;
+        color: #fff;
+        font: inherit;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    {% if is_deleted %}
+    <h1>Application deleted</h1>
+    <p>We have permanently deleted your {{ label }} and its registration details.</p>
+    {% elif label %}
+    <h1>Delete this application?</h1>
+    <p>
+      This permanently deletes your {{ label }}, its access tokens and its
+      registration details. Anything that uses its credentials will stop working.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit">Delete application</button>
+    </form>
+    {% else %}
+    <h1>This link doesn't work</h1>
+    <p>It has expired, or the application was already deleted.</p>
+    {% endif %}
+  </body>
+</html>

@@ -2,6 +2,11 @@ from django.urls import include, path
 
 from oauth2_provider import urls as oauth2_urls
 
+from api.views.application_deletion_views import (
+    ConfirmDeletion,
+    DeleteApplication,
+    RequestDeletion,
+)
 from api.views.oauth2_views import CheckRates, Register, TokenView, VerifyEmail
 
 
@@ -17,6 +22,9 @@ oauth2_provider_urlpatterns = (
 auth_tokens_urlpatterns = [
     path("register/", Register.as_view(), name="register"),
     path("verify/<str:code>/", VerifyEmail.as_view(), name="verify-email"),
+    path("application/", DeleteApplication.as_view(), name="delete-application"),
+    path("delete/", RequestDeletion.as_view(), name="request-deletion"),
+    path("delete/<str:token>/", ConfirmDeletion.as_view(), name="confirm-deletion"),
     path("token/", TokenView.as_view(), name="token"),
     path(
         "",

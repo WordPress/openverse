@@ -47,6 +47,18 @@ class OAuth2ApplicationSerializer(serializers.Serializer):
     )
 
 
+class OAuth2DeletionRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField(
+        help_text="The email address that you registered your applications with.",
+    )
+
+
+class OAuth2DeletionResponseSerializer(serializers.Serializer):
+    msg = serializers.CharField(
+        help_text="Some additional information about the request.",
+    )
+
+
 class OAuth2RegistrationSuccessful(serializers.ModelSerializer):
     name = serializers.CharField(
         help_text="A unique human-readable name for your application "

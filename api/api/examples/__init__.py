@@ -39,13 +39,16 @@ from api.examples.image_responses import (
     image_stats_200_example,
 )
 from api.examples.oauth2_requests import (
+    auth_delete_application_curl,
     auth_key_info_curl,
     auth_register_curl,
+    auth_request_deletion_curl,
     auth_token_curl,
 )
 from api.examples.oauth2_responses import (
     auth_key_info_200_example,
     auth_register_201_example,
+    auth_request_deletion_202_example,
     auth_token_200_example,
 )
 
