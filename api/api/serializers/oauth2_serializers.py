@@ -1,13 +1,8 @@
-import re
-
 from rest_framework import serializers
 
 from oauth2_provider.models import Application
 
 from api.models import OAuth2Registration
-
-
-MAX_APPLICATIONS_PER_EMAIL = 5
 
 
 class OAuth2RegistrationSerializer(serializers.ModelSerializer):
@@ -35,19 +30,6 @@ class OAuth2RegistrationSerializer(serializers.ModelSerializer):
                 )
             },
         }
-
-    def validate_email(self, value):
-        local, domain = value.rsplit("@", 1)
-        base = local.split("+", 1)[0]
-        # Addresses that only differ in the part after the `+` share a mailbox
-        same_mailbox = rf"^{re.escape(base)}(\+[^@]*)?@{re.escape(domain)}$"
-        registrations = OAuth2Registration.objects.filter(email__iregex=same_mailbox)
-        if registrations.count() >= MAX_APPLICATIONS_PER_EMAIL:
-            raise serializers.ValidationError(
-                "This email address has reached the limit of "
-                f"{MAX_APPLICATIONS_PER_EMAIL} applications."
-            )
-        return value
 
 
 class OAuth2ApplicationSerializer(serializers.Serializer):

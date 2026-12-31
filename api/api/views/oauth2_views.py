@@ -6,7 +6,7 @@ from textwrap import dedent
 from django.conf import settings
 from django.core.cache import cache
 from django.core.mail import send_mail
-from django.db import DataError
+from django.db import DataError, transaction
 from rest_framework.exceptions import APIException
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -28,6 +28,7 @@ from api.serializers.oauth2_serializers import (
     OAuth2KeyInfoSerializer,
     OAuth2RegistrationSerializer,
 )
+from api.utils.registration import check_mailbox_limits
 from api.utils.throttle import OnePerSecond, TenPerDay
 
 
@@ -81,28 +82,27 @@ class Register(APIView):
         serialized = OAuth2RegistrationSerializer(data=request.data)
         if not serialized.is_valid():
             return Response(status=400, data=serialized.errors)
-        else:
+        with transaction.atomic():
+            check_mailbox_limits(serialized.validated_data["email"], registering=True)
             serialized.save()
-
-        # Produce a client ID, client secret, and authorize the application in
-        # the OAuth2 backend.
-        client_secret = generate_client_secret()
-        new_application = ThrottledApplication(
-            name=serialized.validated_data["name"],
-            skip_authorization=False,
-            client_type="Confidential",
-            authorization_grant_type="client-credentials",
-            verified=False,
-            client_secret=client_secret,
-        )
-        new_application.save()
-        # Send a verification email.
-        verification = OAuth2Verification(
-            email=serialized.validated_data["email"],
-            code=secrets.token_urlsafe(64),
-            associated_application=new_application,
-        )
-        verification.save()
+            # Produce a client ID, client secret, and authorize the application in
+            # the OAuth2 backend.
+            client_secret = generate_client_secret()
+            new_application = ThrottledApplication(
+                name=serialized.validated_data["name"],
+                skip_authorization=False,
+                client_type="Confidential",
+                authorization_grant_type="client-credentials",
+                verified=False,
+                client_secret=client_secret,
+            )
+            new_application.save()
+            verification = OAuth2Verification(
+                email=serialized.validated_data["email"],
+                code=secrets.token_urlsafe(64),
+                associated_application=new_application,
+            )
+            verification.save()
         token = verification.code
         link = request.build_absolute_uri(reverse("verify-email", [token]))
         verification_msg = dedent(
@@ -141,9 +141,11 @@ class VerifyEmail(APIView):
 
     schema = None  # Hide this view from the OpenAPI schema.
 
+    @transaction.atomic
     def get(self, request, code, format=None):
         try:
-            verification = OAuth2Verification.objects.get(code=code)
+            verification = OAuth2Verification.objects.select_for_update().get(code=code)
+            check_mailbox_limits(verification.email, registering=False)
             application_pk = verification.associated_application.pk
             ThrottledApplication.objects.filter(pk=application_pk).update(verified=True)
             verification.delete()
