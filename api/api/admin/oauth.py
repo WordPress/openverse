@@ -4,6 +4,7 @@ from textwrap import dedent
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMessage
 from django.db import transaction
 
@@ -52,20 +53,26 @@ class OAuth2RegistrationAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
-        """Disallow deleting the applications that Openverse itself uses."""
-        if (
-            obj
-            and self._get_applications(obj)
-            .filter(rate_limit_model__in=("exempt", "frontend"))
-            .exists()
-        ):
+        if not super().has_delete_permission(request, obj):
             return False
-        return super().has_delete_permission(request, obj)
+        return obj is None or self._deletable_application(obj) is not None
 
     @staticmethod
-    def _get_applications(registration):
-        # The two models have no foreign key. ``Register`` gives them the same name.
-        return ThrottledApplication.objects.filter(name=registration.name)
+    def _deletable_application(registration, *, lock=False):
+        # Register assigns the same name, but only registration names are unique.
+        applications = ThrottledApplication.objects.filter(name=registration.name)
+        if lock:
+            applications = applications.select_for_update()
+        try:
+            application = applications.get()
+        except (
+            ThrottledApplication.DoesNotExist,
+            ThrottledApplication.MultipleObjectsReturned,
+        ):
+            return None
+        if application.rate_limit_model in ("exempt", "frontend"):
+            return None
+        return application
 
     def get_search_results(self, request, queryset, search_term):
         """Find registrations by the client ID of their application as well."""
@@ -82,29 +89,35 @@ class OAuth2RegistrationAdmin(admin.ModelAdmin):
             objs, request
         )
         for obj in objs:
-            to_delete += [
-                f"Application: {application.name} ({application.client_id})"
-                for application in self._get_applications(obj)
-            ]
+            if application := self._deletable_application(obj):
+                to_delete.append(
+                    f"Application: {application.name} ({application.client_id})"
+                )
         return to_delete, model_count, perms_needed, protected
 
     def delete_model(self, request, obj):
         name, email = obj.name, obj.email
         with transaction.atomic():
-            self._get_applications(obj).delete()
+            application = self._deletable_application(obj, lock=True)
+            if application is None:
+                raise PermissionDenied
+            client_id = application.client_id
+            application.delete()
             obj.delete()
-            transaction.on_commit(lambda: self._send_confirmation(request, name, email))
+            transaction.on_commit(
+                lambda: self._send_confirmation(request, name, email, client_id)
+            )
 
-    def _send_confirmation(self, request, name, email):
+    def _send_confirmation(self, request, name, email, client_id):
         message = EmailMessage(
             subject="Your Openverse API registration has been deleted",
             body=dedent(
                 f"""
                 Hello,
 
-                We have permanently deleted your Openverse API application "{name}",
-                its credentials and its registration details, including your email
-                address.
+                We have permanently deleted your Openverse API application "{name}"
+                (client ID {client_id}), its credentials and its registration details,
+                including your email address.
 
                 Technical logs and database backups may still contain some of this
                 data until they expire. We keep this email as a record of the
