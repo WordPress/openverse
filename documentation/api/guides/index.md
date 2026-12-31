@@ -8,4 +8,5 @@ test
 documentation
 debugging
 logging
+deleting_applications
 ```
