@@ -192,6 +192,22 @@ def test_shared_network_addresses_share_one_search_limit(
 
 
 @pytest.mark.django_db
+def test_addresses_in_one_ipv6_network_share_a_limit(api_client, monkeypatch):
+    monkeypatch.setitem(
+        throttle.SimpleRateThrottle.THROTTLE_RATES,
+        throttle.BurstRateThrottle.scope,
+        "1/hour",
+    )
+
+    assert _search_from(api_client, "2001:db8:1:2:aaaa::1").status_code == 200
+    assert _search_from(api_client, "2001:db8:1:2:bbbb::2").status_code == 429
+
+    assert _search_from(api_client, "2001:db8:1:3::1").status_code == 200
+    assert _search_from(api_client, "192.0.2.10").status_code == 200
+    assert _search_from(api_client, "192.0.2.11").status_code == 200
+
+
+@pytest.mark.django_db
 def test_anon_rate_limit_used_thumbnail(api_client):
     image = ImageFactory.create()
     res = api_client.get(f"/v1/images/{image.identifier}/thumb/")
@@ -340,18 +356,3 @@ def test_rate_limit_headers_when_no_scope(
             assert response.status_code == 200
             # Headers are not set if Redis cannot cache request history.
             assert not headers
-
-
-@pytest.mark.parametrize(
-    ("address", "ident"),
-    [
-        ("192.0.2.10", "192.0.2.10"),
-        ("2001:db8:1:2:aaaa::1", "2001:db8:1:2::"),
-        ("2001:db8:1:2:bbbb::2", "2001:db8:1:2::"),
-        ("2001:db8:1:3::1", "2001:db8:1:3::"),
-    ],
-)
-def test_ipv6_clients_are_identified_by_network(request_factory, address, ident):
-    request = request_factory.get("/", REMOTE_ADDR=address)
-
-    assert throttle.BurstRateThrottle().get_ident(request) == ident
