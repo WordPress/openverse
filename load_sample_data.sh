@@ -149,6 +149,10 @@ just docker/es/delete-index audio-init-filtered
 just docker/es/delete-index image-init
 just docker/es/delete-index image-init-filtered
 
+# Both refreshes create this extension if it's missing, and one of them fails if
+# they do it at the same time.
+exec_sql "$DB_SERVICE_NAME" "CREATE EXTENSION IF NOT EXISTS postgres_fdw;"
+
 # Ingest and index the data
 # `airflow dags test` runs all tasks of a DAG in one process. This is several
 # times faster than triggering the DAG in a running Airflow, where each of the
