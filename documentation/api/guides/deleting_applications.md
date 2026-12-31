@@ -7,6 +7,30 @@ closed, we have no reason to keep its owner's email address.
 Reply to requests about personal data or GDPR within one month of receiving
 them, because the law requires it. Other requests have no legal deadline.
 
+## Self-service deletion
+
+People can delete their applications themselves, so reply to a request with
+these instructions first:
+
+- To delete one application, send a `DELETE` request to
+  `https://api.openverse.org/v1/auth_tokens/application/` with its access token.
+- To delete applications without their credentials, send the registered email
+  address to `https://api.openverse.org/v1/auth_tokens/delete/`:
+
+  ```bash
+  curl -X POST https://api.openverse.org/v1/auth_tokens/delete/ \
+    -H "Content-Type: application/json" \
+    -d '{"email": "user@example.com"}'
+  ```
+
+  We email a link for each application to that address. The links work for 24
+  hours.
+
+If the person can't do this or prefers that we do it, delete the application in
+Django admin. The time limit still counts from their first message.
+
+## Deleting an application in Django admin
+
 1. Check the Openverse inbox every week, including the Spam folder. A request
    counts as received even if it was marked as spam.
 2. In Django admin, open "O auth2 registrations" and search for the client ID or

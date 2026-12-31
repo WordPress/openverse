@@ -75,7 +75,9 @@ SPECTACULAR_SETTINGS = {
                 Authorization: Bearer <access_token>
                 ```
 
-                To delete your application and registration details, email
+                To delete your application and registration details, use the
+                `delete_application` endpoint, or the `request_deletion` endpoint
+                if you lost your credentials. If neither works for you, email
                 openverse@wordpress.org from the address you registered with.
 
                 ### Rate limits
