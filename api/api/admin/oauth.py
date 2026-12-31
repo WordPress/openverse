@@ -1,15 +1,140 @@
-from django import forms
-from django.contrib import admin
+from smtplib import SMTPException
+from textwrap import dedent
 
+from django import forms
+from django.conf import settings
+from django.contrib import admin, messages
+from django.core.mail import EmailMessage
+from django.db import transaction
+
+import structlog
 from oauth2_provider.models import AccessToken
 
 from api.constants.restricted_features import RestrictedFeature
-from api.models.oauth import ThrottledApplication
+from api.models.oauth import OAuth2Registration, ThrottledApplication
+
+
+logger = structlog.get_logger(__name__)
 
 
 def register(site):
+    site.register(OAuth2Registration, OAuth2RegistrationAdmin)
     site.register(ThrottledApplication, ThrottledApplicationAdmin)
     site.register(AccessToken, AccessTokenAdmin)
+
+
+class OAuth2RegistrationAdmin(admin.ModelAdmin):
+    search_fields = ("email", "name")
+    search_help_text = "Search by email, name or client ID"
+    list_display = ("name", "email")
+    ordering = ("-id",)
+    # Each deletion sends an email, so registrations are deleted one at a time.
+    actions = None
+
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": ("name", "email", "description"),
+                "description": (
+                    "Deleting a registration also deletes its application and "
+                    "access tokens. It sends a confirmation to the email address "
+                    f"below, with a copy to {settings.CONTACT_EMAIL}."
+                ),
+            },
+        ),
+    )
+
+    def has_add_permission(self, *args, **kwargs):
+        return False
+
+    def has_change_permission(self, *args, **kwargs):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        """Disallow deleting the applications that Openverse itself uses."""
+        if (
+            obj
+            and self._get_applications(obj)
+            .filter(rate_limit_model__in=("exempt", "frontend"))
+            .exists()
+        ):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    @staticmethod
+    def _get_applications(registration):
+        # The two models have no foreign key. ``Register`` gives them the same name.
+        return ThrottledApplication.objects.filter(name=registration.name)
+
+    def get_search_results(self, request, queryset, search_term):
+        """Find registrations by the client ID of their application as well."""
+        results, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        names = ThrottledApplication.objects.filter(
+            client_id=search_term.strip()
+        ).values("name")
+        return results | queryset.filter(name__in=names), may_have_duplicates
+
+    def get_deleted_objects(self, objs, request):
+        to_delete, model_count, perms_needed, protected = super().get_deleted_objects(
+            objs, request
+        )
+        for obj in objs:
+            to_delete += [
+                f"Application: {application.name} ({application.client_id})"
+                for application in self._get_applications(obj)
+            ]
+        return to_delete, model_count, perms_needed, protected
+
+    def delete_model(self, request, obj):
+        name, email = obj.name, obj.email
+        with transaction.atomic():
+            self._get_applications(obj).delete()
+            obj.delete()
+            transaction.on_commit(lambda: self._send_confirmation(request, name, email))
+
+    def _send_confirmation(self, request, name, email):
+        message = EmailMessage(
+            subject="Your Openverse API registration has been deleted",
+            body=dedent(
+                f"""
+                Hello,
+
+                We have permanently deleted your Openverse API application "{name}",
+                its credentials and its registration details, including your email
+                address.
+
+                Technical logs and database backups may still contain some of this
+                data until they expire. We keep this email as a record of the
+                deletion.
+
+                If you have any questions, please reply to this email.
+
+                Openverse
+                """
+            ).strip(),
+            from_email=settings.EMAIL_SENDER,
+            to=[email],
+            cc=[settings.CONTACT_EMAIL],
+            reply_to=[settings.CONTACT_EMAIL],
+        )
+        try:
+            message.send()
+        except (SMTPException, OSError):
+            # The exception can contain the email address, so it isn't logged.
+            logger.error("Failed to send the registration deletion email.")
+            self.message_user(
+                request,
+                "The registration was deleted, but the confirmation email wasn't "
+                "sent. Please send it from the Openverse inbox.",
+                messages.ERROR,
+            )
+        else:
+            self.message_user(
+                request, "The confirmation email was sent.", messages.SUCCESS
+            )
 
 
 class ThrottledApplicationAdminForm(forms.ModelForm):
