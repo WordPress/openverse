@@ -28,7 +28,12 @@ from api.serializers.oauth2_serializers import (
     OAuth2KeyInfoSerializer,
     OAuth2RegistrationSerializer,
 )
-from api.utils.registration import check_mailbox_limits
+from api.utils.background import run_in_background
+from api.utils.registration import (
+    can_send_verification_email,
+    check_verified_limit,
+    lock_mailbox,
+)
 from api.utils.throttle import OnePerSecond, TenPerDay
 
 
@@ -69,6 +74,9 @@ class Register(APIView):
         an email. Until you do that, the application will be subject to the same
         rate limits as an anonymous user.
 
+        Each email address can have up to five verified applications, and can
+        receive up to five verification emails an hour.
+
         > ℹ️ **NOTE:** Some hosting providers are behind a bot check. Registering
         > from a server there fails with a 403 and a "Just a moment..." page (the
         > response has a `cf-mitigated: challenge` header). Register from your own
@@ -83,7 +91,8 @@ class Register(APIView):
         if not serialized.is_valid():
             return Response(status=400, data=serialized.errors)
         with transaction.atomic():
-            check_mailbox_limits(serialized.validated_data["email"], registering=True)
+            email = serialized.validated_data["email"]
+            lock_mailbox(email)
             serialized.save()
             # Produce a client ID, client secret, and authorize the application in
             # the OAuth2 backend.
@@ -97,14 +106,33 @@ class Register(APIView):
                 client_secret=client_secret,
             )
             new_application.save()
-            verification = OAuth2Verification(
-                email=serialized.validated_data["email"],
-                code=secrets.token_urlsafe(64),
-                associated_application=new_application,
+            # The response doesn't mention the limit, because that would reveal
+            # that someone registered with this address.
+            verification = None
+            if can_send_verification_email(email):
+                verification = OAuth2Verification.objects.create(
+                    email=email,
+                    code=secrets.token_urlsafe(64),
+                    associated_application=new_application,
+                )
+        if verification:
+            link = request.build_absolute_uri(
+                reverse("verify-email", [verification.code])
             )
-            verification.save()
-        token = verification.code
-        link = request.build_absolute_uri(reverse("verify-email", [token]))
+            run_in_background(self._send_verification_email, email, link)
+        # Give the user their newly created credentials.
+        return Response(
+            status=201,
+            data={
+                "client_id": new_application.client_id,
+                "client_secret": client_secret,
+                "name": new_application.name,
+                "msg": "Check your email for a verification link.",
+            },
+        )
+
+    @staticmethod
+    def _send_verification_email(email, link):
         verification_msg = dedent(
             f"""
             To verify your Openverse API credentials, click on the following link:
@@ -119,21 +147,11 @@ class Register(APIView):
                 subject="Verify your API credentials",
                 message=verification_msg,
                 from_email=settings.EMAIL_SENDER,
-                recipient_list=[verification.email],
+                recipient_list=[email],
                 fail_silently=False,
             )
         except smtplib.SMTPException as e:
             logger.error("Failed to send API verification email!", exc=e, exc_info=True)
-        # Give the user their newly created credentials.
-        return Response(
-            status=201,
-            data={
-                "client_id": new_application.client_id,
-                "client_secret": client_secret,
-                "name": new_application.name,
-                "msg": "Check your email for a verification link.",
-            },
-        )
 
 
 class VerifyEmail(APIView):
@@ -145,7 +163,8 @@ class VerifyEmail(APIView):
     def get(self, request, code, format=None):
         try:
             verification = OAuth2Verification.objects.select_for_update().get(code=code)
-            check_mailbox_limits(verification.email, registering=False)
+            lock_mailbox(verification.email)
+            check_verified_limit(verification.email)
             application_pk = verification.associated_application.pk
             ThrottledApplication.objects.filter(pk=application_pk).update(verified=True)
             verification.delete()

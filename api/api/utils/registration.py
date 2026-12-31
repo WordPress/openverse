@@ -19,7 +19,7 @@ def mailbox(field):
     return Lower(Func(field, Value(MAILBOX_TAG), Value("@"), function="regexp_replace"))
 
 
-def check_mailbox_limits(email, *, registering):
+def lock_mailbox(email):
     """Call inside the transaction that creates or verifies the application."""
     # There may be no registration to lock yet. Serialize both operations for
     # the same mailbox until commit, including requests using different tags.
@@ -30,9 +30,16 @@ def check_mailbox_limits(email, *, registering):
             [email, MAILBOX_TAG],
         )
 
-    address = mailbox(Value(email))
+
+def check_verified_limit(email):
+    """
+    Raise an error if the mailbox has too many verified applications.
+
+    Only call this for people who can read the mailbox. The error would tell anyone
+    else that the address is registered.
+    """
     registrations = OAuth2Registration.objects.alias(address=mailbox("email")).filter(
-        address=address
+        address=mailbox(Value(email))
     )
     verified = ThrottledApplication.objects.filter(
         name__in=registrations.values("name"), verified=True
@@ -47,12 +54,10 @@ def check_mailbox_limits(email, *, registering):
             }
         )
 
-    if registering:
-        pending = OAuth2Verification.objects.alias(address=mailbox("email")).filter(
-            address=address,
-            associated_application__created__gt=timezone.now() - timedelta(hours=1),
-        )
-        if pending.count() >= MAX_PENDING_EMAILS_PER_HOUR:
-            raise ValidationError(
-                {"email": "Too many verification emails. Try again in an hour."}
-            )
+
+def can_send_verification_email(email):
+    pending = OAuth2Verification.objects.alias(address=mailbox("email")).filter(
+        address=mailbox(Value(email)),
+        associated_application__created__gt=timezone.now() - timedelta(hours=1),
+    )
+    return pending.count() < MAX_PENDING_EMAILS_PER_HOUR
