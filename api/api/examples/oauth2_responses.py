@@ -5,6 +5,11 @@ auth_register_201_example = {
 }
 
 
+auth_request_deletion_202_example = {
+    "msg": "If this address has applications, we will email you links to delete them.",
+}
+
+
 auth_token_200_example = {
     "access_token": "<Openverse API token>",
     "scope": "read write groups",

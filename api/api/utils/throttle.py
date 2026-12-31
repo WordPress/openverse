@@ -190,6 +190,11 @@ class SharedNetworkSearchRateThrottle(AnonSearchRateThrottle):
         return None
 
 
+class DeletionRequestRateThrottle(SimpleRateThrottle):
+    scope = "deletion_request"
+    rate = "10/day"
+
+
 class HealthcheckAnonRateThrottle(AbstractAnonRateThrottle):
     scope = "anon_healthcheck"
 
