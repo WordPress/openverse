@@ -60,6 +60,12 @@ server {
     error_page 500 /500.json;
     absolute_redirect off;
 
+    # Proxies and Django don't all read an encoded slash the same way, and no API
+    # path needs one. Query strings can have them.
+    if ($request_uri ~* "^[^?]*%2f") {
+        return 400;
+    }
+
     location /static/ {
         alias /app/static/;
     }
