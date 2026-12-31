@@ -67,6 +67,14 @@ class Register(APIView):
         You must verify your email address by clicking the link sent to you in
         an email. Until you do that, the application will be subject to the same
         rate limits as an anonymous user.
+
+        > ℹ️ **NOTE:** Some hosting providers, including Hetzner, are behind a bot
+        > check. Registering from a server there fails with a 403 and a "Just a
+        > moment..." page (the response has a `cf-mitigated: challenge` header).
+        > Register from your own computer instead. On Hetzner, you can then use
+        > the credentials on your server to get an access token. Send the token
+        > with every request for images or audio. If your server is with another
+        > provider and can't get a token, email openverse@wordpress.org.
         """
 
         # Store the registration information the developer gave us.
