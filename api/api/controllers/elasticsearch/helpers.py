@@ -32,11 +32,16 @@ def log_timing_info(func):
             es_time_in_ms = result.took
         else:
             es_time_in_ms = result.get("took")
+        # Elasticsearch answers 200 with partial results when some shards fail,
+        # so the shard counts are the only sign of it.
+        shards = result["_shards"]
         logger.info(
             "Performed ES query",
             func=func.__name__,
             response_time=response_time_in_ms,
             es_time=es_time_in_ms,
+            total_shards=shards["total"],
+            failed_shards=shards["failed"],
             es_query=es_query,
         )
 

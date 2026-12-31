@@ -32,7 +32,10 @@ async def related_media(uuid: str, index: str, filter_dead: bool) -> list[Hit]:
     item_search = AsyncSearch(index=index, using=es)
     # This will raise ``IndexError`` if no hits are found. This error is caught
     # in the viewset handler function.
-    item_hit = (await item_search.query(Term(identifier=uuid)).execute()).hits[0]
+    item_response = await get_es_response(
+        item_search.query(Term(identifier=uuid)), es_query="related_media_item"
+    )
+    item_hit = item_response.hits[0]
 
     # Match related using title.
     title = getattr(item_hit, "title", None)
