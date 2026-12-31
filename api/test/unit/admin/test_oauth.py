@@ -8,7 +8,7 @@ from test.factory.models.oauth2 import OAuth2RegistrationFactory
 
 @pytest.mark.django_db(transaction=True)
 def test_deleting_registration_deletes_application_and_emails_owner(
-    admin_client, mailoutbox
+    admin_client, mailoutbox, settings
 ):
     registration = OAuth2RegistrationFactory.create(application=True)
     url = reverse("admin:api_oauth2registration_delete", args=[registration.pk])
@@ -17,5 +17,7 @@ def test_deleting_registration_deletes_application_and_emails_owner(
 
     assert not OAuth2Registration.objects.filter(pk=registration.pk).exists()
     assert not ThrottledApplication.objects.filter(name=registration.name).exists()
-    assert len(mailoutbox) == 1
-    assert mailoutbox[0].to == [registration.email]
+    assert [email.to for email in mailoutbox] == [
+        [registration.email],
+        [settings.CONTACT_EMAIL],
+    ]
