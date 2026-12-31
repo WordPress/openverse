@@ -68,13 +68,13 @@ class Register(APIView):
         an email. Until you do that, the application will be subject to the same
         rate limits as an anonymous user.
 
-        > ℹ️ **NOTE:** Some hosting providers, including Hetzner, are behind a bot
-        > check. Registering from a server there fails with a 403 and a "Just a
-        > moment..." page (the response has a `cf-mitigated: challenge` header).
-        > Register from your own computer instead. Once you have the credentials,
-        > you can use your app on Hetzner servers if you send an access token with
-        > every request for images or audio. If your server is with another
-        > provider and can't get a token, email openverse@wordpress.org.
+        > ℹ️ **NOTE:** Some hosting providers are behind a bot check. Registering
+        > from a server there fails with a 403 and a "Just a moment..." page (the
+        > response has a `cf-mitigated: challenge` header). Register from your own
+        > computer instead. Once you have the credentials, you can use your app on
+        > these providers if you send an access token with every request for images
+        > or audio. If you still get this 403 with a token, or when requesting one,
+        > email openverse@wordpress.org.
         """
 
         # Store the registration information the developer gave us.
