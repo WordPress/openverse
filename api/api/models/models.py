@@ -1,4 +1,6 @@
 from django.db import models
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 
 from api.constants.media_types import MEDIA_TYPE_CHOICES
 from api.models.base import OpenLedgerModel
@@ -37,6 +39,15 @@ class ContentSource(models.Model):
 
     class Meta:
         db_table = "content_provider"
+
+
+@receiver(post_save, sender=ContentSource)
+@receiver(post_delete, sender=ContentSource)
+def invalidate_filtered_sources_cache(sender, **kwargs):
+    # Imported here because the search controller imports ``api.models``.
+    from api.controllers.search_controller import invalidate_filtered_sources_cache
+
+    invalidate_filtered_sources_cache()
 
 
 class Tag(OpenLedgerModel):
