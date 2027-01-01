@@ -77,7 +77,7 @@ services:
     profiles:
       - catalog_dependencies
       - catalog
-    image: cgr.dev/chainguard/minio:latest@sha256:fdbc0d5b977a24ad86a8525f49c6bec64fe869742f92b9009957e67f80729ae4
+    image: cgr.dev/chainguard/minio:latest@sha256:474964d16792c39330e2c0abbf52ed515c3e4ac0fcdec977705ee1eae4e63e60
     ports:
       - "5010:5000"
       - "5011:5001"
@@ -96,7 +96,7 @@ services:
     profiles:
       - catalog_dependencies
       - catalog
-    image: cgr.dev/chainguard/minio:latest@sha256:fdbc0d5b977a24ad86a8525f49c6bec64fe869742f92b9009957e67f80729ae4
+    image: cgr.dev/chainguard/minio:latest@sha256:474964d16792c39330e2c0abbf52ed515c3e4ac0fcdec977705ee1eae4e63e60
     env_file:
       - .env
       - ../docker/minio/.env
