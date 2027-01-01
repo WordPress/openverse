@@ -214,6 +214,23 @@ class TokenView(APIView, BaseTokenView):
         endpoint.
         """
 
+        # OAuth allows only one way of sending credentials in a request. If one fails,
+        # the parent view tries the other, which would bypass the limit per client ID.
+        if (
+            request.headers.get("Authorization", "").startswith("Basic ")
+            and "client_secret" in request._request.POST
+        ):
+            return Response(
+                {
+                    "error": "invalid_request",
+                    "error_description": (
+                        "Send the client credentials in the Authorization header"
+                        " or in the form, not both."
+                    ),
+                },
+                status=400,
+            )
+
         try:
             res = super().post(request._request)
         except DataError:
