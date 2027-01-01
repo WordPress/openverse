@@ -249,6 +249,65 @@ def test_extract_title_gets_cleaned_title(wmc):
     assert actual_title == expected_title
 
 
+@pytest.mark.parametrize(
+    "raw_title, expected_title",
+    [
+        pytest.param(
+            "<div class='fn'> Andhra Pradesh locator map</div>",
+            "Andhra Pradesh locator map",
+            id="single_div",
+        ),
+        pytest.param(
+            "<div class='fn'> <div style='font-weight:bold;display:inline-block;'>"
+            "<div style='display:inline-block' dir='ltr' lang='en'>"
+            "<i>Outline map of the Illinois State, USA</i></div></div>"
+            "<div style='display: none;'>title QS:P1476,en:"
+            "'Outline map of the Illinois State, USA'</div>"
+            "<div style='display: none;'>label QS:Len,"
+            "'Outline map of the Illinois State, USA'</div>"
+            "<div style='display: none;'>label QS:Lde,"
+            "'Übersichtskarte des Bundesstaates Illinois, USA'</div></div>",
+            "Outline map of the Illinois State, USA",
+            id="hidden_quickstatements_divs_are_dropped",
+        ),
+        pytest.param(
+            "<div class='fn'> <b><span class='language de'><b>Mussolini in Mailand"
+            "</b></span></b> <abbr class='BArchtooltips' "
+            "title='Short title assigned by the archive'><span typeof='mw:File'>"
+            "<span><img src='https://upload.wikimedia.org/Info_non-talk.svg.png' "
+            "width='16' height='16'></span></span></abbr></div>",
+            "Mussolini in Mailand",
+            id="nested_inline_tags_and_image",
+        ),
+        pytest.param(
+            "<div class='fn'> Servizio fotografico (Napoli, 1969)</div>",
+            "Servizio fotografico (Napoli, 1969)",
+            id="parentheses_kept",
+        ),
+        pytest.param(
+            "<div class='fn'>Tom &amp; Jerry</div>",
+            "Tom & Jerry",
+            id="entities_in_markup_are_decoded",
+        ),
+        pytest.param("Plain title", "Plain title", id="plain"),
+        pytest.param("A < B", "A < B", id="less_than_is_not_a_tag"),
+        pytest.param("x<3 and y>2", "x<3 and y>2", id="angle_brackets_not_a_tag"),
+        pytest.param("Tom & Jerry", "Tom & Jerry", id="ampersand"),
+        pytest.param("Tom &amp; Jerry", "Tom &amp; Jerry", id="plain_entity_untouched"),
+    ],
+)
+def test_extract_title_strips_html(wmc, raw_title, expected_title):
+    image_info = {"extmetadata": {"ObjectName": {"value": raw_title}}}
+    assert wmc.extract_title(image_info) == expected_title
+
+
+def test_extract_title_strips_html_and_extension(wmc):
+    image_info = {
+        "extmetadata": {"ObjectName": {"value": "<div class='fn'> Map.png</div>"}}
+    }
+    assert wmc.extract_title(image_info) == "Map"
+
+
 def test_get_record_data_returns_none_when_missing_foreign_identifier(wmc):
     media_data = _get_resource_json("image_data_example.json")
     media_data["pageid"] = ""
