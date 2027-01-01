@@ -708,7 +708,7 @@ export interface components {
       requests_this_minute: number | null
       /**  The number of requests your key has performed in the last day. */
       requests_today: number | null
-      /**  The type of rate limit applied to your key. Can be 'standard' or 'enhanced'; enhanced users enjoy higher rate limits than their standard key counterparts. Contact Openverse if you need a higher rate limit. */
+      /**  The type of rate limit applied to your key. Can be 'standard' or 'enhanced'; enhanced users enjoy higher rate limits than their standard key counterparts. We currently cannot provide higher rate limits. */
       rate_limit_model: string
       /**  Whether the application has verified the submitted email address. */
       verified: boolean

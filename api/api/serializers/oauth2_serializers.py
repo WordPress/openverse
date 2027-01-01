@@ -90,8 +90,8 @@ class OAuth2KeyInfoSerializer(serializers.Serializer):
     rate_limit_model = serializers.CharField(
         help_text="The type of rate limit applied to your key. Can be "
         "'standard' or 'enhanced'; enhanced users enjoy higher rate "
-        "limits than their standard key counterparts. Contact "
-        "Openverse if you need a higher rate limit."
+        "limits than their standard key counterparts. We currently "
+        "cannot provide higher rate limits."
     )
     verified = serializers.BooleanField(
         help_text="Whether the application has verified the submitted email address."
