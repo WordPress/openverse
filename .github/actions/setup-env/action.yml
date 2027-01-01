@@ -21,6 +21,12 @@ inputs:
 runs:
   using: "composite"
   steps:
+    # Our Compose services publish ports that Linux can also pick for outgoing
+    # connections. If one is taken, Docker can't start the service.
+    - name: Reserve the ports of the Compose services
+      shell: bash
+      run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=50200-50299
+
     # Just
     - name: Setup just
       uses: taiki-e/install-action@v2
