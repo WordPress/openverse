@@ -123,6 +123,21 @@ from providers.provider_api_scripts.provider_data_ingester import ProviderDataIn
 
 logger = logging.getLogger(__name__)
 
+# Matches elements hidden with an inline `display: none` style, ignoring case
+# and whitespace. Commons uses these to embed hidden duplicates of the artist.
+_HIDDEN_ELEMENTS_XPATH = (
+    "//*[contains(translate(translate(@style, ' ', ''), "
+    "'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'display:none')]"
+)
+
+
+def _drop_hidden_elements(root):
+    """Remove hidden elements (and their children) from the tree, keeping tail text."""
+    for elem in root.xpath(_HIDDEN_ELEMENTS_XPATH):
+        # The root has no parent to be dropped from.
+        if elem.getparent() is not None:
+            elem.drop_tree()
+
 
 class WikimediaCommonsDataIngester(ProviderDataIngester):
     providers = {
@@ -518,7 +533,8 @@ class WikimediaCommonsDataIngester(ProviderDataIngester):
             return None, None
 
         artist_elem = html.fromstring(artist_string)
-        # We take all text to replicate what is shown on Wikimedia Commons
+        _drop_hidden_elements(artist_elem)
+        # We take all visible text to replicate what is shown on Wikimedia Commons
         artist_text = "".join(artist_elem.xpath("//text()")).strip()
         url_list = list(artist_elem.iterlinks())
         artist_url = url_list[0][2] if url_list else None

@@ -554,3 +554,71 @@ def test_adjust_parameters_for_next_iteration(
         "gaicontinue": gaicontinue,
     }
     assert wmc.current_props == expected_props
+
+
+@pytest.mark.parametrize(
+    "artist, expect_creator, expect_creator_url",
+    [
+        # Real values from the Commons API
+        pytest.param(
+            '<div class="fn value">\nUnknown<span style="display: none;">Unknown </span></div>',
+            "Unknown",
+            None,
+            id="hidden-duplicate-unknown",
+        ),
+        pytest.param(
+            '<div class="fn value">\nUnknown author'
+            '<span style="display: none;">Unknown author</span></div>',
+            "Unknown author",
+            None,
+            id="hidden-duplicate-unknown-author",
+        ),
+        pytest.param(
+            '<div class="fn value">Name<span style="display:none">Name</span></div>',
+            "Name",
+            None,
+            id="hidden-without-spaces",
+        ),
+        pytest.param(
+            '<div class="fn value">Name<span style="DISPLAY : None;">Name</span></div>',
+            "Name",
+            None,
+            id="hidden-uppercase-and-spaces",
+        ),
+        pytest.param(
+            '<a href="//commons.wikimedia.org/wiki/User:Foo" title="User:Foo">Foo</a>',
+            "Foo",
+            "//commons.wikimedia.org/wiki/User:Foo",
+            id="visible-link",
+        ),
+        pytest.param(
+            '<div class="fn value"><span style="display: none;">'
+            '<a href="//example.com/hidden">Hidden</a></span>'
+            '<a href="//commons.wikimedia.org/wiki/User:Foo">Foo</a></div>',
+            "Foo",
+            "//commons.wikimedia.org/wiki/User:Foo",
+            id="hidden-link-not-used-as-url",
+        ),
+        pytest.param(
+            '<div>Foo<span style="display: none;"><a href="//example.com/hidden">'
+            "Foo</a></span></div>",
+            "Foo",
+            None,
+            id="only-hidden-link-gives-no-url",
+        ),
+        pytest.param(
+            '<div><span style="display: none;">Hidden</span> and visible</div>',
+            "and visible",
+            None,
+            id="tail-text-after-hidden-element-kept",
+        ),
+        pytest.param("Plain Artist", "Plain Artist", None, id="plain-text"),
+    ],
+)
+def test_extract_creator_info_ignores_hidden_text(
+    wmc, artist, expect_creator, expect_creator_url
+):
+    media_info = {"extmetadata": {"Artist": {"value": artist}}}
+    actual_creator, actual_creator_url = wmc.extract_creator_info(media_info)
+    assert actual_creator == expect_creator
+    assert actual_creator_url == expect_creator_url
