@@ -27,20 +27,48 @@ describe("VWaveform", () => {
     const peaksCount = 5
     props.peaks = Array.from({ length: peaksCount }, () => 0)
     const { container } = await render(VWaveform, options)
-    // There is also a yellow "played" rectangle
-    expect(container.querySelectorAll("rect").length).toBe(peaksCount + 1)
+    expect(container.querySelectorAll("rect").length).toBe(peaksCount)
   })
 
   it("should use random peaks when peaks not set", async () => {
     const peaksCount = 100
     const { container } = await render(VWaveform, options)
-    expect(container.querySelectorAll("rect")).toHaveLength(peaksCount + 1)
+    expect(container.querySelectorAll("rect")).toHaveLength(peaksCount)
   })
 
   it("should use random peaks when peaks array is blank", async () => {
     const peaksCount = 100
     props.peaks = null
     const { container } = await render(VWaveform, options)
-    expect(container.querySelectorAll("rect")).toHaveLength(peaksCount + 1)
+    expect(container.querySelectorAll("rect")).toHaveLength(peaksCount)
+  })
+
+  it("snaps the playback progress edge to a whole pixel", async () => {
+    // A fractional SVG progress rect is anti-aliased by Firefox into a 1px
+    // line that blinks as it tracks playback on the box-layout waveform.
+    const widthSpy = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(100)
+    const heightSpy = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockReturnValue(40)
+
+    props.peaks = Array.from({ length: 5 }, () => 0.5)
+    props.currentTime = 1
+    props.duration = 3
+
+    try {
+      const { container } = await render(VWaveform, options)
+      const progress = container.querySelector(".progress-bar")
+      expect(progress).toBeTruthy()
+      expect(progress.tagName.toLowerCase()).not.toBe("rect")
+
+      const numericWidth = Number.parseFloat(progress.style.width)
+      expect(Number.isInteger(numericWidth)).toBe(true)
+      expect(progress.style.width).toBe("33px")
+    } finally {
+      widthSpy.mockRestore()
+      heightSpy.mockRestore()
+    }
   })
 })

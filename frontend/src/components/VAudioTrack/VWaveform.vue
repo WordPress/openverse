@@ -182,7 +182,10 @@ const spaceAbove = (index: number) =>
 /* Progress bar */
 const progressBarWidth = computed(() => {
   const frac = isDragging.value ? (seekFrac.value ?? 0) : currentFrac.value
-  return waveformDimens.value.width * frac
+  const raw = waveformDimens.value.width * frac
+  // A fractional edge is anti-aliased into a 1px line that blinks as playback
+  // moves it across the box-layout waveform (Firefox). Snap to a device pixel.
+  return Number.isFinite(raw) ? Math.round(raw) : 0
 })
 
 /* Progress timestamp */
@@ -385,22 +388,16 @@ const seekTimeLeft = computed(() => ({
       />
     </svg>
 
-    <!-- Progress bar -->
-    <svg
-      class="absolute inset-0 h-full w-full"
-      xmlns="http://www.w3.org/2000/svg"
-      :viewBox="viewBox"
-      preserveAspectRatio="none"
-    >
-      <rect
-        v-if="isReady"
-        class="progress-bar"
-        x="0"
-        y="0"
-        :width="progressBarWidth"
-        height="100%"
-      />
-    </svg>
+    <!--
+      Progress overlay is a div, not an SVG rect. `preserveAspectRatio="none"`
+      plus a fractional width paints a blinking seam in Firefox (#529).
+    -->
+    <div
+      v-if="isReady && progressBarWidth > 0"
+      aria-hidden="true"
+      class="progress-bar pointer-events-none absolute inset-y-0 left-0"
+      :style="{ width: `${progressBarWidth}px` }"
+    />
 
     <!-- Bars -->
     <svg
@@ -519,7 +516,7 @@ const seekTimeLeft = computed(() => ({
 }
 
 .progress-bar {
-  fill: theme("backgroundColor.complementary");
+  background-color: theme("backgroundColor.complementary");
 }
 
 .seek {
