@@ -58,11 +58,8 @@ SPECTACULAR_SETTINGS = {
 
                 All Openverse API users are subject to rate limits and restrictions
                 on how much of Openverse's dataset can be accessed through the API.
-                [Individuals should contact Openverse to request expanded access to
-                the API](https://github.com/WordPress/openverse#keep-in-touch).
-                Requests are considered on a case-by-case basis and are subject to
-                evaluation in light of [Openverse's Terms of Service](https://docs.openverse.org/terms_of_service.html).
-                Escalated access may be revoked at any time.
+                We currently cannot provide higher limits. Use of the API is subject to
+                [Openverse's Terms of Service](https://docs.openverse.org/terms_of_service.html).
 
                 To authenticate yourself, you must sign up for an API key using
                 the `register` endpoint and then get an access token using the
@@ -87,7 +84,6 @@ SPECTACULAR_SETTINGS = {
                 app, please register and authenticate your requests.
 
                 Registered users are automatically granted higher limits.
-                Further increases to rate limits are available upon request (see above).
 
                 Every Openverse API response that was subject to rate-limits includes
                 headers outlining the permitted and available usage. Exceeding the limit
@@ -105,9 +101,6 @@ SPECTACULAR_SETTINGS = {
 
                 Authenticated users are subject to the same limit of total works
                 available for a query, but may request larger individual pages.
-
-                Increases to pagination limits on page size and total depth are
-                available upon request (see above).
                 """
             ),
         },
