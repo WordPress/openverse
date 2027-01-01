@@ -51,6 +51,9 @@ DEFAULT_THROTTLE_RATES = {
     "anon_thumbnail": THROTTLE_ANON_THUMBS,
     "anon_search": THROTTLE_ANON_SEARCH,
     "anon_shared_network": THROTTLE_ANON_SHARED_NETWORK,
+    # Counted for each client ID instead of each IP address
+    "token_burst": THROTTLE_ANON_BURST,
+    "token_sustained": THROTTLE_ANON_SUSTAINED,
     "ov_referrer_burst": THROTTLE_OV_REFERRER_BURST,
     "ov_referrer_sustained": THROTTLE_OV_REFERRER_SUSTAINED,
     "ov_referrer_thumbnail": THROTTLE_OV_REFERRER_THUMBS,

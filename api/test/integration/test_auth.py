@@ -1,3 +1,4 @@
+import base64
 import uuid
 
 from django.conf import settings
@@ -8,6 +9,7 @@ from oauth2_provider.models import AccessToken
 
 from api.constants import restricted_features
 from api.models import OAuth2Verification, ThrottledApplication
+from api.utils.throttle import TokenBurstRateThrottle
 
 
 pytestmark = pytest.mark.django_db
@@ -350,3 +352,44 @@ def test_registration_limit_applies_to_all_clients(api_client):
             headers={"Referrer": "openverse.org"},
         )
         assert res.status_code == (429 if idx == 10 else 201)
+
+
+def test_token_limit_is_per_client_id(api_client, monkeypatch):
+    monkeypatch.setattr(TokenBurstRateThrottle, "rate", "1/day", raising=False)
+
+    def request_token(client_id):
+        return api_client.post(
+            "/v1/auth_tokens/token/",
+            {
+                "client_id": client_id,
+                "client_secret": "wrong",
+                "grant_type": "client_credentials",
+            },
+        ).status_code
+
+    assert request_token("first") == 401
+    assert request_token("first") == 429
+    assert request_token("second") == 401
+
+
+def test_token_request_rejects_two_sets_of_credentials(
+    api_client, test_auth_tokens_registration
+):
+    client_id = test_auth_tokens_registration["client_id"]
+    client_secret = test_auth_tokens_registration["client_secret"]
+    form = {"grant_type": "client_credentials"}
+    form_credentials = {"client_id": client_id, "client_secret": client_secret}
+
+    def request_token(data, header_credentials=None):
+        headers = {}
+        if header_credentials:
+            encoded = base64.b64encode(header_credentials.encode()).decode()
+            headers["Authorization"] = f"Basic {encoded}"
+        return api_client.post("/v1/auth_tokens/token/", data, headers=headers)
+
+    assert request_token(form | form_credentials).status_code == 200
+    assert request_token(form, f"{client_id}:{client_secret}").status_code == 200
+
+    res = request_token(form | form_credentials, "made-up:secret")
+    assert res.status_code == 400
+    assert res.json()["error"] == "invalid_request"

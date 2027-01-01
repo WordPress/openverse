@@ -34,7 +34,12 @@ from api.utils.registration import (
     check_verified_limit,
     lock_mailbox,
 )
-from api.utils.throttle import OnePerSecond, TenPerDay
+from api.utils.throttle import (
+    OnePerSecond,
+    TenPerDay,
+    TokenBurstRateThrottle,
+    TokenSustainedRateThrottle,
+)
 
 
 logger = structlog.get_logger(__name__)
@@ -187,6 +192,7 @@ class VerifyEmail(APIView):
 
 @extend_schema(tags=["auth"])
 class TokenView(APIView, BaseTokenView):
+    throttle_classes = (TokenBurstRateThrottle, TokenSustainedRateThrottle)
     # Token view is pre-authentication
     authentication_classes = ()
     permission_classes = ()
@@ -207,6 +213,23 @@ class TokenView(APIView, BaseTokenView):
         Once your access token expires, you can request another one from this
         endpoint.
         """
+
+        # OAuth allows only one way of sending credentials in a request. If one fails,
+        # the parent view tries the other, which would bypass the limit per client ID.
+        if (
+            request.headers.get("Authorization", "").startswith("Basic ")
+            and "client_secret" in request._request.POST
+        ):
+            return Response(
+                {
+                    "error": "invalid_request",
+                    "error_description": (
+                        "Send the client credentials in the Authorization header"
+                        " or in the form, not both."
+                    ),
+                },
+                status=400,
+            )
 
         try:
             res = super().post(request._request)
