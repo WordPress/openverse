@@ -18,6 +18,7 @@ Notes:                  <https://api.jamendo.com/v3.0/tracks/>
 
 import logging
 from datetime import timedelta
+from html import unescape
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from airflow.sdk import Variable, task_group
@@ -135,6 +136,16 @@ class JamendoDataIngester(ProviderDataIngester):
         return self._remove_param_from_url(url, "from")
 
     @staticmethod
+    def _unescape(text: str | None) -> str | None:
+        """
+        Unescape HTML entities once.
+
+        Jamendo's API returns some text fields HTML-escaped, for example
+        `Black &amp; White`. `None` and empty values are returned unchanged.
+        """
+        return unescape(text) if text else text
+
+    @staticmethod
     def _get_creator_data(data):
         base_url = "https://www.jamendo.com/artist/"
         if not (creator_name := data.get("artist_name")):
@@ -147,7 +158,7 @@ class JamendoDataIngester(ProviderDataIngester):
         else:
             creator_url = None
 
-        return creator_name.strip(), creator_url
+        return JamendoDataIngester._unescape(creator_name).strip(), creator_url
 
     @staticmethod
     def _get_metadata(data):
@@ -196,7 +207,7 @@ class JamendoDataIngester(ProviderDataIngester):
 
         if duration := data.get("duration"):
             duration = int(duration) * 1000
-        title = data.get("name")
+        title = self._unescape(data.get("name"))
         thumbnail = self._add_trailing_slash(data.get("image"))
         genres = data.get("musicinfo", {}).get("tags", {}).get("genres")
         creator, creator_url = self._get_creator_data(data)
@@ -212,7 +223,7 @@ class JamendoDataIngester(ProviderDataIngester):
         base_url = "https://www.jamendo.com/album/"
         set_position = data.get("position")
         set_thumbnail = self._remove_trackid(data.get("album_image"))
-        audio_set = data.get("album_name")
+        audio_set = self._unescape(data.get("album_name"))
         set_id = data.get("album_id")
         if set_id and audio_set:
             set_slug = (
