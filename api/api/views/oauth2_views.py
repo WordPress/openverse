@@ -176,8 +176,12 @@ class VerifyEmail(APIView):
                 },
             )
         except OAuth2Verification.DoesNotExist:
+            # The code is deleted after a successful verification, so link
+            # scanners, reloads, and retries all land here. That is a client
+            # condition, and a 500 left these requests with no error log.
+            logger.warning("OAuth email verification code was not found.")
             return Response(
-                status=500,
+                status=400,
                 data={
                     "msg": "Invalid verification code. Did you validate your "
                     "credentials already?"
