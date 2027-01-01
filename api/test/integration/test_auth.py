@@ -8,6 +8,7 @@ from oauth2_provider.models import AccessToken
 
 from api.constants import restricted_features
 from api.models import OAuth2Verification, ThrottledApplication
+from api.utils.throttle import TokenBurstRateThrottle
 
 
 pytestmark = pytest.mark.django_db
@@ -350,3 +351,21 @@ def test_registration_limit_applies_to_all_clients(api_client):
             headers={"Referrer": "openverse.org"},
         )
         assert res.status_code == (429 if idx == 10 else 201)
+
+
+def test_token_limit_is_per_client_id(api_client, monkeypatch):
+    monkeypatch.setattr(TokenBurstRateThrottle, "rate", "1/day", raising=False)
+
+    def request_token(client_id):
+        return api_client.post(
+            "/v1/auth_tokens/token/",
+            {
+                "client_id": client_id,
+                "client_secret": "wrong",
+                "grant_type": "client_credentials",
+            },
+        ).status_code
+
+    assert request_token("first") == 401
+    assert request_token("first") == 429
+    assert request_token("second") == 401

@@ -1,5 +1,7 @@
 import abc
+import base64
 from ipaddress import ip_address, ip_network
+from urllib.parse import unquote_plus
 
 from django.conf import settings
 from rest_framework.throttling import SimpleRateThrottle as BaseSimpleRateThrottle
@@ -8,6 +10,7 @@ import structlog
 from redis.exceptions import ConnectionError
 
 from api.constants.media_types import IMAGE_TYPE
+from api.models.oauth import ThrottledApplication
 
 
 logger = structlog.get_logger(__name__)
@@ -188,6 +191,48 @@ class SharedNetworkSearchRateThrottle(AnonSearchRateThrottle):
                 return self.cache_format % {"scope": self.scope, "ident": network}
 
         return None
+
+
+class AbstractTokenRateThrottle(SimpleRateThrottle, metaclass=abc.ABCMeta):
+    """
+    Limits token requests by the client ID they are sent with.
+
+    Apps on the same hosting platform can share an IP address. All Cloudflare
+    Workers do, for example, so a limit per IP address would count them together.
+    """
+
+    def get_client_id(self, request):
+        auth_type, _, credentials = request.headers.get("Authorization", "").partition(
+            " "
+        )
+        if auth_type == "Basic":
+            try:
+                client_id, separator, _ = (
+                    base64.b64decode(credentials).decode().partition(":")
+                )
+            except ValueError:
+                pass
+            else:
+                if separator:
+                    return unquote_plus(client_id)
+
+        # The view reads the form from the Django request too
+        return request._request.POST.get("client_id", "")
+
+    def get_ident(self, request):
+        client_id = self.get_client_id(request)
+        max_length = ThrottledApplication._meta.get_field("client_id").max_length
+        if client_id and len(client_id) <= max_length:
+            return f"client_{client_id}"
+        return super().get_ident(request)
+
+
+class TokenBurstRateThrottle(AbstractTokenRateThrottle):
+    scope = "token_burst"
+
+
+class TokenSustainedRateThrottle(AbstractTokenRateThrottle):
+    scope = "token_sustained"
 
 
 class DeletionRequestRateThrottle(SimpleRateThrottle):

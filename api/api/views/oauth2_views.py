@@ -34,7 +34,12 @@ from api.utils.registration import (
     check_verified_limit,
     lock_mailbox,
 )
-from api.utils.throttle import OnePerSecond, TenPerDay
+from api.utils.throttle import (
+    OnePerSecond,
+    TenPerDay,
+    TokenBurstRateThrottle,
+    TokenSustainedRateThrottle,
+)
 
 
 logger = structlog.get_logger(__name__)
@@ -187,6 +192,7 @@ class VerifyEmail(APIView):
 
 @extend_schema(tags=["auth"])
 class TokenView(APIView, BaseTokenView):
+    throttle_classes = (TokenBurstRateThrottle, TokenSustainedRateThrottle)
     # Token view is pre-authentication
     authentication_classes = ()
     permission_classes = ()
