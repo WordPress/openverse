@@ -1,7 +1,13 @@
 import { computed, ToRefs, ref } from "vue"
 
 import { keycodes } from "#shared/constants/key-codes"
-import { timeFmt } from "#shared/utils/time-fmt"
+import { splitTime, spokenTimeFmt } from "#shared/utils/time-fmt"
+
+export type TranslateFn = (
+  key: string,
+  named: Record<string, string | number>,
+  plural?: number
+) => string
 
 export interface UseSeekableOptions
   extends ToRefs<{
@@ -12,6 +18,43 @@ export interface UseSeekableOptions
   }> {
   onSeek: (frac: number) => void
   onTogglePlayback: () => void
+  formatValueText?: (currentTime: number, duration: number) => string
+}
+
+const defaultFormatValueText = (current: number, total: number): string => {
+  const currentText = spokenTimeFmt(current)
+  if (!Number.isFinite(total) || total <= 0) {
+    return currentText
+  }
+  return `${currentText} of ${spokenTimeFmt(total)}`
+}
+
+/**
+ * Create a localized aria-valuetext formatter for audio sliders so screen
+ * readers announce spoken duration units instead of "mm:ss" timestamps.
+ */
+export const createLocalizedValueTextFormatter = (t: TranslateFn) => {
+  const formatSpoken = (seconds: number): string => {
+    const { hrs, mins, secs } = splitTime(seconds)
+    const parts = []
+    if (hrs > 0) {
+      parts.push(t("waveform.hours", { count: hrs }, hrs))
+    }
+    parts.push(t("waveform.minutes", { count: mins }, mins))
+    parts.push(t("waveform.seconds", { count: secs }, secs))
+    return parts.join(" ")
+  }
+
+  return (current: number, total: number): string => {
+    const currentText = formatSpoken(current)
+    if (!Number.isFinite(total) || total <= 0) {
+      return currentText
+    }
+    return t("waveform.valueText", {
+      currentTime: currentText,
+      duration: formatSpoken(total),
+    })
+  }
 }
 
 export const useSeekable = ({
@@ -21,12 +64,13 @@ export const useSeekable = ({
   isReady,
   onSeek,
   onTogglePlayback,
+  formatValueText = defaultFormatValueText,
 }: UseSeekableOptions) => {
   const attributes = computed(() => ({
-    "aria-role": "slider",
+    role: "slider",
     "aria-valuemax": duration.value,
     "aria-valuenow": currentTime.value,
-    "aria-valuetext": timeFmt(currentTime.value),
+    "aria-valuetext": formatValueText(currentTime.value, duration.value),
     "aria-orientation": "horizontal" as const,
     "aria-valuemin": "0",
   }))

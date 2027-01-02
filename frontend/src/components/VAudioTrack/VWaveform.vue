@@ -3,13 +3,17 @@
  * Renders an SVG representation of the waveform given a list of heights for the
  * bars.
  */
+import { useI18n } from "#imports"
 import { computed, ref, toRef } from "vue"
 
 import type { AudioFeature } from "#shared/constants/audio"
 import { downsampleArray, upsampleArray } from "#shared/utils/resampling"
 import { timeFmt } from "#shared/utils/time-fmt"
 import { hash, rand as prng } from "#shared/utils/prng"
-import { useSeekable } from "~/composables/use-seekable"
+import {
+  createLocalizedValueTextFormatter,
+  useSeekable,
+} from "~/composables/use-seekable"
 import useResizeObserver from "~/composables/use-resize-observer"
 
 /**
@@ -232,6 +236,8 @@ const isSeekTimestampCutoff = computed(() => {
   return barWidth < timestampWidth + 2
 })
 
+const { t } = useI18n({ useScope: "global" })
+
 const { isSeeking: isSelfSeeking, ...seekable } = useSeekable({
   duration: toRef(props, "duration"),
   currentTime: toRef(props, "currentTime"),
@@ -242,6 +248,7 @@ const { isSeeking: isSelfSeeking, ...seekable } = useSeekable({
     emit("seeked", frac)
   },
   onTogglePlayback: () => emit("toggle-playback"),
+  formatValueText: createLocalizedValueTextFormatter(t),
 })
 const waveformAttributes = computed(() => ({
   // ARIA slider attributes are only added when interactive
@@ -485,6 +492,16 @@ const seekTimeLeft = computed(() => ({
     >
       {{ message }}
     </div>
+
+    <!-- Screen-reader announcement during parent-controlled keyboard seeking -->
+    <span
+      v-if="!isTabbable && isInteractive"
+      class="sr-only"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {{ isParentSeeking ? waveformAttributes["aria-valuetext"] : "" }}
+    </span>
   </div>
 </template>
 

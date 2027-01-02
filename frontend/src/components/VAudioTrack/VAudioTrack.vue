@@ -24,7 +24,10 @@ import { useActiveMediaStore } from "~/stores/active-media"
 import { useMediaStore } from "~/stores/media"
 import { useActiveAudio } from "~/composables/use-active-audio"
 import { defaultRef } from "~/composables/default-ref"
-import { useSeekable } from "~/composables/use-seekable"
+import {
+  createLocalizedValueTextFormatter,
+  useSeekable,
+} from "~/composables/use-seekable"
 import { useAudioSnackbar } from "~/composables/use-audio-snackbar"
 import {
   useMatchSearchRoutes,
@@ -438,6 +441,7 @@ const { isSeeking, ...seekable } = useSeekable({
   isSeekable: computed(() => props.layout !== "box"),
   onSeek: handleSeeked,
   onTogglePlayback: togglePlayback,
+  formatValueText: createLocalizedValueTextFormatter(t),
 })
 const handleKeydown = (event: KeyboardEvent) => {
   seekable.listeners.keydown(event)
