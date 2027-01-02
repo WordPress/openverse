@@ -1,0 +1,6 @@
+# 2026.11.29.06.39.44
+
+## Improvements
+
+- Log a token prefix instead of the full Authorization header
+  ([#5888](https://github.com/WordPress/openverse/pull/5888)) by @obulat

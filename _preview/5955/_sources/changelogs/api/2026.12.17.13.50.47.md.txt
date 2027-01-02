@@ -1,0 +1,11 @@
+# 2026.12.17.13.50.47
+
+## Internal Improvements
+
+- Speed up the API tests and Django checks in CI
+  ([#5948](https://github.com/WordPress/openverse/pull/5948)) by @obulat
+
+## Bug Fixes
+
+- Limit anonymous searches that don't come from the block editor
+  ([#5947](https://github.com/WordPress/openverse/pull/5947)) by @obulat

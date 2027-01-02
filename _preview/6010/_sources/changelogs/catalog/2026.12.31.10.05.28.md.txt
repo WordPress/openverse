@@ -1,0 +1,13 @@
+# 2026.12.31.10.05.28
+
+## Internal Improvements
+
+- Create the postgres_fdw extension before the parallel data refreshes
+  ([#6005](https://github.com/WordPress/openverse/pull/6005)) by @obulat
+- Remove the ingestion server
+  ([#5916](https://github.com/WordPress/openverse/pull/5916)) by @obulat
+
+## Bug Fixes
+
+- Create the postgres_fdw extension before the parallel data refreshes
+  ([#6005](https://github.com/WordPress/openverse/pull/6005)) by @obulat

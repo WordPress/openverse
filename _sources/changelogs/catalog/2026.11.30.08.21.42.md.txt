@@ -1,0 +1,10 @@
+# 2026.11.30.08.21.42
+
+## Bug Fixes
+
+- Expect each environment's own Elasticsearch node counts in the healthcheck
+  ([#5896](https://github.com/WordPress/openverse/pull/5896)) by @obulat
+- Rotate envfiles in environments without launch templates
+  ([#5894](https://github.com/WordPress/openverse/pull/5894)) by @obulat
+- Restart the data refresh id sequence on every run and make the id a bigint
+  ([#5895](https://github.com/WordPress/openverse/pull/5895)) by @obulat

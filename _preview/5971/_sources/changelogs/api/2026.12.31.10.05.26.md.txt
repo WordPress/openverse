@@ -1,0 +1,35 @@
+# 2026.12.31.10.05.26
+
+## New Features
+
+- Add a runbook for deleting API applications
+  ([#6000](https://github.com/WordPress/openverse/pull/6000)) by @obulat
+- Let owners delete their API applications
+  ([#6006](https://github.com/WordPress/openverse/pull/6006)) by @obulat
+- Delete API registrations from Django admin
+  ([#5999](https://github.com/WordPress/openverse/pull/5999)) by @obulat
+
+## Improvements
+
+- Limit each email address to 5 applications
+  ([#6002](https://github.com/WordPress/openverse/pull/6002)) by @obulat
+- Explain how to register when a hosting provider is challenged
+  ([#6004](https://github.com/WordPress/openverse/pull/6004)) by @obulat
+- Throttle IPv6 clients by their /64 network
+  ([#6003](https://github.com/WordPress/openverse/pull/6003)) by @obulat
+
+## Internal Improvements
+
+- Test IPv6 throttling through requests
+  ([#6007](https://github.com/WordPress/openverse/pull/6007)) by @obulat
+- Create the postgres_fdw extension before the parallel data refreshes
+  ([#6005](https://github.com/WordPress/openverse/pull/6005)) by @obulat
+- Remove the ingestion server
+  ([#5916](https://github.com/WordPress/openverse/pull/5916)) by @obulat
+
+## Bug Fixes
+
+- Give the registration and rate limit endpoints separate throttles
+  ([#6001](https://github.com/WordPress/openverse/pull/6001)) by @obulat
+- Create the postgres_fdw extension before the parallel data refreshes
+  ([#6005](https://github.com/WordPress/openverse/pull/6005)) by @obulat

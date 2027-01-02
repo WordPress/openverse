@@ -1,0 +1,17 @@
+# 2026.12.17.13.50.50
+
+## Improvements
+
+- Log the browser's client hints in the frontend's nginx access log
+  ([#5931](https://github.com/WordPress/openverse/pull/5931)) by @obulat
+
+## Internal Improvements
+
+- Update dependency vite to v8.3.7 [SECURITY]
+  ([#5946](https://github.com/WordPress/openverse/pull/5946)) by @openverse-bot
+- Stop Renovate's edits to pnpm-workspace.yaml from failing lint
+  ([#5952](https://github.com/WordPress/openverse/pull/5952)) by @obulat
+- Build the Playwright container while installing dependencies
+  ([#5951](https://github.com/WordPress/openverse/pull/5951)) by @obulat
+- Log the browser's client hints in the frontend's nginx access log
+  ([#5931](https://github.com/WordPress/openverse/pull/5931)) by @obulat

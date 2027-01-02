@@ -1,0 +1,6 @@
+# 2026.12.14.10.08.09
+
+## Improvements
+
+- Upgrade the API to Django 6.0 and serve media views asynchronously
+  ([#5936](https://github.com/WordPress/openverse/pull/5936)) by @obulat

@@ -1,0 +1,6 @@
+# 2026.12.17.13.50.49
+
+## Bug Fixes
+
+- Run Elasticsearch 8.19.26 in local development and CI
+  ([#5877](https://github.com/WordPress/openverse/pull/5877)) by @obulat
