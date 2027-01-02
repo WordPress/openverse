@@ -28,7 +28,7 @@ import { ALL_MEDIA, AUDIO, IMAGE } from "#shared/constants/media"
 
 test.describe.configure({ mode: "parallel" })
 
-test.describe("search query on SSR", () => {
+test.describe("search query on SSR", { tag: "@deployment-smoketest" }, () => {
   breakpoints.describeMobileAndDesktop(({ breakpoint }) => {
     test.beforeEach(async ({ context, page }) => {
       await mockProviderApis(context)

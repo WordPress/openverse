@@ -87,30 +87,48 @@ const pages = {
     robots: NO_INDEX,
   },
 }
+const smoketestPages = new Set([
+  "/search/?q=birds",
+  "/search/image?q=birds",
+  "/search/audio?q=birds",
+])
+
+const pagesWithTags = Object.values(pages).map((openversePage) => ({
+  ...openversePage,
+  tag: smoketestPages.has(openversePage.url) ? ["@deployment-smoketest"] : [],
+}))
+
 test.describe("page metadata", () => {
-  for (const openversePage of Object.values(pages)) {
-    test(`${openversePage.url}`, async ({ page }) => {
-      await preparePageForTests(page, "xl")
-      await page.goto(openversePage.url)
-      await expect(page).toHaveTitle(openversePage.title)
-      const metaDescription = page.locator('meta[name="description"]')
-      await expect(metaDescription).toHaveAttribute("content", DESCRIPTION)
+  for (const openversePage of pagesWithTags) {
+    test(
+      `${openversePage.url}`,
+      { tag: openversePage.tag },
+      async ({ page }) => {
+        await preparePageForTests(page, "xl")
+        await page.goto(openversePage.url)
+        await expect(page).toHaveTitle(openversePage.title)
+        const metaDescription = page.locator('meta[name="description"]')
+        await expect(metaDescription).toHaveAttribute("content", DESCRIPTION)
 
-      const metaRobots = page.locator('meta[name="robots"]')
-      await expect(metaRobots).toHaveAttribute("content", openversePage.robots)
+        const metaRobots = page.locator('meta[name="robots"]')
+        await expect(metaRobots).toHaveAttribute(
+          "content",
+          openversePage.robots
+        )
 
-      const metaOgImage = page.locator('meta[property="og:image"]')
-      await expect(metaOgImage).toHaveAttribute(
-        "content",
-        openversePage.ogImage
-      )
+        const metaOgImage = page.locator('meta[property="og:image"]')
+        await expect(metaOgImage).toHaveAttribute(
+          "content",
+          openversePage.ogImage
+        )
 
-      const metaOgTitle = page.locator('meta[property="og:title"]')
-      await expect(metaOgTitle).toHaveAttribute(
-        "content",
-        openversePage.ogTitle
-      )
-    })
+        const metaOgTitle = page.locator('meta[property="og:title"]')
+        await expect(metaOgTitle).toHaveAttribute(
+          "content",
+          openversePage.ogTitle
+        )
+      }
+    )
   }
 })
 

@@ -30,7 +30,7 @@ test.beforeEach(async ({ context, page }) => {
   await preparePageForTests(page, "xl")
 })
 
-test.describe("homepage", () => {
+test.describe("homepage", { tag: "@deployment-smoketest" }, () => {
   for (const searchType of supportedSearchTypes) {
     test(`can change type and search for ${searchType} from homepage`, async ({
       page,
