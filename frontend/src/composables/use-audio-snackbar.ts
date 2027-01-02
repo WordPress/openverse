@@ -10,6 +10,7 @@ import { useUiStore } from "~/stores/ui"
  * Hides the snackbar when the user interacts with it (seeks or clicks on play button).
  */
 export const useAudioSnackbar = () => {
+  const uiStore = useUiStore()
   const isMouseDown = ref(false)
   const handleMouseDown = () => {
     isMouseDown.value = true
@@ -21,17 +22,17 @@ export const useAudioSnackbar = () => {
       // focused via keyboard.
       isMouseDown.value = false
     } else {
-      useUiStore().showInstructionsSnackbar()
+      uiStore.showInstructionsSnackbar()
     }
   }
   const hide = () => {
-    useUiStore().hideInstructionsSnackbar()
+    uiStore.hideInstructionsSnackbar()
   }
   const dismiss = () => {
-    useUiStore().dismissInstructionsSnackbar()
+    uiStore.dismissInstructionsSnackbar()
   }
 
-  const isVisible = computed(() => useUiStore().areInstructionsVisible)
+  const isVisible = computed(() => uiStore.areInstructionsVisible)
 
   return {
     isVisible,

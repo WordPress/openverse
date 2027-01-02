@@ -38,6 +38,8 @@ export function useDarkMode() {
     return "light"
   })
 
+  const preferredColorScheme = usePreferredColorScheme()
+
   /**
    * the color mode setting for the OS;
    *
@@ -45,8 +47,9 @@ export function useDarkMode() {
    * a preference, we default to "light".
    */
   const osColorMode = computed(() => {
-    const pref = usePreferredColorScheme()
-    return pref.value === "no-preference" ? "light" : pref.value
+    return preferredColorScheme.value === "no-preference"
+      ? "light"
+      : preferredColorScheme.value
   })
 
   /**
