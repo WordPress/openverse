@@ -15,15 +15,18 @@ const globalizedI18n = () => {
       ru: {},
     },
   })
+  const localeProperties = computed(() => ({
+    code: "en",
+    dir: "ltr",
+    nativeName: "English",
+    translated: 100,
+  }))
+  Object.assign(i18n.global, { localeProperties })
+
   return {
     ...i18n,
     t: i18n.global.t,
-    localeProperties: computed(() => ({
-      code: "en",
-      dir: "ltr",
-      nativeName: "English",
-      translated: 100,
-    })),
+    localeProperties,
   }
 }
 
