@@ -1,5 +1,5 @@
 import { useI18n, useRoute } from "#imports"
-import { computed, Ref, ref, watch } from "vue"
+import { computed, onBeforeUnmount, Ref, ref, watch } from "vue"
 
 import { CHALLENGED } from "#shared/constants/errors"
 import type { SupportedMediaType } from "#shared/constants/media"
@@ -38,13 +38,18 @@ export const useCollection = <T extends SupportedMediaType>({
     return t(`collection.ariaLabel.${collection}.image`, { ...params })
   })
 
+  let hasLeftPage = false
+  onBeforeUnmount(() => {
+    hasLeftPage = true
+  })
+
   const fetchMedia = async (
     { shouldPersistMedia }: { shouldPersistMedia: boolean } = {
       shouldPersistMedia: false,
     }
   ) => {
     const results = await mediaStore.fetchMedia({ shouldPersistMedia })
-    if (!shouldPersistMedia) {
+    if (!shouldPersistMedia && !hasLeftPage) {
       reloadIfChallenged(mediaStore.fetchState.error)
     }
     media.value = results.items as ResultType[]

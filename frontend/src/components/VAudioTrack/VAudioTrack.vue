@@ -176,10 +176,7 @@ const setPlaying = () => {
   activeMediaStore.setMessage({ message: null })
   updateTimeLoop()
 }
-const setPaused = () => {
-  status.value = "paused"
-  activeMediaStore.pauseActiveMediaItem()
-}
+const setPaused = () => (status.value = "paused")
 const setPlayed = () => (status.value = "played")
 const setTimeWhenPaused = () => {
   if (status.value !== "playing" && localAudio) {
