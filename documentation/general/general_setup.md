@@ -72,7 +72,7 @@ You can learn more about these [here](https://gist.github.com/leereilly/1f4ea46a
    You can do so using a symbolic link, for example:
 
    ```shell
-   ln -s $(git rev-parse --show-toplevel)/ov ~/.local/bin/ov
+   ln -s "$(git rev-parse --show-toplevel)/ov" ~/.local/bin/ov
    ```
 
    Add `~/.local/bin` to your `PATH` or replace it in the command above with a

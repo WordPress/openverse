@@ -97,7 +97,7 @@ if command -v pnpm &>/dev/null; then
   # Share the pnpm cache with the container, if it's available locally
   if [ -n "$host_pnpm_store" ]; then
     pnpm_home="$(dirname "$host_pnpm_store")"
-    shared_args+=(--env PNPM_HOME="$pnpm_home")
+    shared_args+=(--env "PNPM_HOME=$pnpm_home")
     run_args+=(-v "$pnpm_home:$pnpm_home:rw,z")
   fi
 fi
@@ -117,8 +117,9 @@ if command -v uv &>/dev/null; then
   fi
 fi
 
-existing_container_id=$(docker ps -a --filter name="$container_name" -q)
-existing_container_image_id=$(docker ps -a --format="{{ .Image }}" -f name="$container_name")
+existing_container_id=$(docker ps -a --filter "name=^/${container_name}$" -q)
+existing_container_image_id=$(docker ps -a --format="{{ .Image }}" -f "name=^/${container_name}$")
+existing_container_mounts=$(if [ -n "$existing_container_id" ]; then docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$existing_container_id"; fi)
 
 run_container() {
   docker run "${shared_args[@]}" "${run_args[@]}" "$image_name":latest 1>/dev/null
@@ -131,6 +132,12 @@ elif [ "$existing_container_image_id" != "$image_name":latest ]; then
   # Otherwise, $existing_container_image_id will be the actual image ID hash, in which case we aren't running the latest available image
   # Redirect output to stderr so that it isn't hidden but still won't affect piping or otherwise capturing stdout when running `ov`.
   printf "Detected a new version of the base image. Stopping the existing container and starting a new one with the latest base image.\n" >/dev/stderr
+  docker stop "$existing_container_id" 1>/dev/stderr
+  docker rm "$existing_container_id" 1>/dev/stderr
+  run_container
+elif ! printf '%s\n' "$existing_container_mounts" | grep -Fxq -- "$OPENVERSE_PROJECT"; then
+  # If the existing container was started from a different checkout path, recreating it ensures $OPENVERSE_PROJECT is mounted.
+  printf "Detected that the existing dev_env container is bound to a different repository path. Stopping the existing container and creating a new one for '%s'.\n" "$OPENVERSE_PROJECT" >/dev/stderr
   docker stop "$existing_container_id" 1>/dev/stderr
   docker rm "$existing_container_id" 1>/dev/stderr
   run_container
