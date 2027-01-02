@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, vi } from "vitest"
 import { setActivePinia, createPinia } from "~~/test/unit/test-utils/pinia"
 
 import { OFF, COOKIE, SESSION } from "#shared/constants/feature-flag"
+import { TESTING } from "#shared/constants/deploy-env"
+import { getDefaultFeatureStates } from "#shared/utils/feature-flag"
 import { initializeFlagState, useFeatureFlagStore } from "~/stores/feature-flag"
 
 vi.mock("~~/feat/feature-flags.json", () => ({
@@ -54,6 +56,16 @@ vi.mock("~~/feat/feature-flags.json", () => ({
         defaultState: "off",
         storage: "cookie",
       },
+      feat_env_specific_testing: {
+        status: {
+          testing: "enabled",
+          staging: "disabled",
+          production: "disabled",
+        },
+        description: "Enabled only in testing",
+        defaultState: "off",
+        storage: "cookie",
+      },
     },
   },
 }))
@@ -65,7 +77,7 @@ describe("Feature flag store", () => {
 
   it("initialises state from JSON", () => {
     const featureFlagStore = useFeatureFlagStore()
-    expect(Object.keys(featureFlagStore.flags).length).toBe(7)
+    expect(Object.keys(featureFlagStore.flags).length).toBe(8)
   })
 
   it.each`
@@ -148,6 +160,7 @@ describe("Feature flag store", () => {
   it.each`
     environment     | featureState
     ${"local"}      | ${"on"}
+    ${"testing"}    | ${"off"}
     ${"staging"}    | ${"off"}
     ${"production"} | ${"off"}
   `(
@@ -159,6 +172,51 @@ describe("Feature flag store", () => {
       )
     }
   )
+
+  it("handles fallback from local to testing and testing to staging", () => {
+    const localState = initializeFlagState("local")
+    expect(localState.flags.feat_env_specific_testing.status).toEqual("enabled")
+    expect(localState.flags.feat_env_specific_testing.state).toEqual("on")
+
+    const testingState = initializeFlagState(TESTING)
+    expect(testingState.flags.feat_env_specific_no_local.status).toEqual(
+      "switchable"
+    )
+    expect(testingState.flags.feat_env_specific_no_local.state).toEqual("off")
+  })
+
+  it("derives default feature states for an environment", () => {
+    const states = getDefaultFeatureStates(
+      {
+        feat_enabled: {
+          status: "enabled",
+          storage: "cookie",
+        },
+        feat_disabled: {
+          status: "disabled",
+          storage: "cookie",
+        },
+        feat_switchable: {
+          status: { staging: "switchable", production: "disabled" },
+          defaultState: "on",
+          storage: "cookie",
+        },
+        feat_testing_only: {
+          status: { testing: "enabled", staging: "disabled" },
+          defaultState: "off",
+          storage: "session",
+        },
+      },
+      TESTING
+    )
+
+    expect(states).toEqual({
+      feat_enabled: "on",
+      feat_disabled: "off",
+      feat_switchable: "on",
+      feat_testing_only: "on",
+    })
+  })
 
   it("handles fallback for missing local environment", () => {
     const featureFlagState = initializeFlagState("local")
