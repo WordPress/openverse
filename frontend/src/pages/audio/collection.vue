@@ -7,6 +7,7 @@ import type { CollectionParams } from "#shared/types/search"
 import { useCollection } from "~/composables/use-collection"
 import { usePageRobotsRule } from "~/composables/use-page-robots-rule"
 
+import VReloadPrompt from "~/components/VErrorSection/VReloadPrompt.vue"
 import VCollectionResults from "~/components/VSearchResultsGrid/VCollectionResults.vue"
 
 defineOptions({
@@ -21,6 +22,7 @@ definePageMeta({
 const {
   collectionParams,
   isFetching,
+  isChallenged,
   media,
   creatorUrl,
   collectionLabel,
@@ -69,5 +71,6 @@ await useAsyncData(
       :can-load-more="canLoadMore"
       @load-more="loadMore"
     />
+    <VReloadPrompt v-if="isChallenged" role="alert" class="py-10" />
   </main>
 </template>

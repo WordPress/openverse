@@ -39,6 +39,19 @@ describe("normalizeFetchingError with proxy route errors", () => {
     })
   })
 
+  it("recognizes a Cloudflare challenge", () => {
+    const error = fetchError({
+      statusCode: 403,
+      data: "<title>Just a moment...</title>",
+      headers: { "cf-mitigated": "challenge" },
+    })
+
+    expect(normalizeFetchingError(error, "audio", "search")).toMatchObject({
+      statusCode: 403,
+      code: "CHALLENGED",
+    })
+  })
+
   it("uses the API detail message", () => {
     const error = fetchError({
       statusCode: 400,

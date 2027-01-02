@@ -2,11 +2,13 @@
 import { useRoute, useI18n } from "#imports"
 import { computed, watch } from "vue"
 
+import { CHALLENGED } from "#shared/constants/errors"
 import type { SupportedMediaType } from "#shared/constants/media"
 import { firstParam } from "#shared/utils/query-utils"
 import type { AudioResults, ImageResults } from "#shared/types/result"
 import { useRelatedMediaStore } from "~/stores/media/related-media"
 
+import VReloadPrompt from "~/components/VErrorSection/VReloadPrompt.vue"
 import VMediaCollection from "~/components/VSearchResultsGrid/VMediaCollection.vue"
 
 const props = defineProps<{
@@ -34,6 +36,9 @@ watch(
 )
 
 const isFetching = computed(() => relatedMediaStore.isFetching)
+const isChallenged = computed(
+  () => relatedMediaStore.fetchState.error?.code === CHALLENGED
+)
 const showRelated = computed(
   () => results.value.items.length > 0 || isFetching.value
 )
@@ -70,4 +75,10 @@ const collectionLabel = computed(() => {
       </h2>
     </template>
   </VMediaCollection>
+  <section v-else-if="isChallenged" aria-labelledby="related-heading">
+    <h2 id="related-heading" class="mb-6 heading-6 md:heading-5">
+      {{ collectionLabel }}
+    </h2>
+    <VReloadPrompt />
+  </section>
 </template>

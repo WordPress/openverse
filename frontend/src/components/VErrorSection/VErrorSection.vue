@@ -3,11 +3,14 @@ import { defineAsyncComponent } from "#imports"
 import { computed } from "vue"
 
 import {
+  CHALLENGED,
   ECONNABORTED,
   NO_RESULT,
   SERVER_TIMEOUT,
 } from "#shared/constants/errors"
 import type { FetchingError } from "#shared/types/fetch-state"
+
+import VReloadPrompt from "~/components/VErrorSection/VReloadPrompt.vue"
 
 const VNoResults = defineAsyncComponent(
   () => import("~/components/VErrorSection/VNoResults.vue")
@@ -32,6 +35,8 @@ const errorCode = computed(() =>
 
 const isRateLimited = computed(() => props.fetchingError.statusCode === 429)
 
+const isChallenged = computed(() => props.fetchingError.code === CHALLENGED)
+
 const isTimeout = computed(() =>
   [SERVER_TIMEOUT, ECONNABORTED].includes(props.fetchingError.code)
 )
@@ -53,6 +58,12 @@ const isTimeout = computed(() =>
         <p class="mt-4 text-center label-regular md:heading-6">
           {{ $t("rateLimited.description") }}
         </p>
+      </div>
+      <div v-else-if="isChallenged" role="alert">
+        <h1 class="mb-4 text-center heading-4 font-semibold! md:heading-2">
+          {{ $t("challenged.heading") }}
+        </h1>
+        <VReloadPrompt />
       </div>
       <div v-else>
         <h1 class="text-center heading-4 font-semibold! md:heading-2">

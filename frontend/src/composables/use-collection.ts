@@ -1,8 +1,10 @@
 import { useI18n, useRoute } from "#imports"
 import { computed, Ref, ref, watch } from "vue"
 
+import { CHALLENGED } from "#shared/constants/errors"
 import type { SupportedMediaType } from "#shared/constants/media"
 import type { AudioDetail, ImageDetail } from "#shared/types/media"
+import { reloadIfChallenged } from "~/utils/challenge"
 import { useMediaStore } from "~/stores/media"
 import { useSearchStore } from "~/stores/search"
 import { useCollectionMeta } from "~/composables/use-collection-meta"
@@ -19,6 +21,9 @@ export const useCollection = <T extends SupportedMediaType>({
 
   const collectionParams = computed(() => searchStore.collectionParams)
   const isFetching = computed(() => mediaStore.isFetching)
+  const isChallenged = computed(
+    () => mediaStore.fetchState.error?.code === CHALLENGED
+  )
 
   const media = ref(mediaStore.resultItems[mediaType]) as Ref<ResultType[]>
   const creatorUrl = ref<string>()
@@ -39,6 +44,9 @@ export const useCollection = <T extends SupportedMediaType>({
     }
   ) => {
     const results = await mediaStore.fetchMedia({ shouldPersistMedia })
+    if (!shouldPersistMedia) {
+      reloadIfChallenged(mediaStore.fetchState.error)
+    }
     media.value = results.items as ResultType[]
     creatorUrl.value =
       media.value.length > 0 ? media.value[0].creator_url : undefined
@@ -68,6 +76,7 @@ export const useCollection = <T extends SupportedMediaType>({
     collectionLabel,
     creatorUrl,
     isFetching,
+    isChallenged,
     media,
     fetchMedia,
     loadMore,
