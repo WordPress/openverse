@@ -12,32 +12,26 @@ export const useCollectionMeta = ({
   mediaType,
   t,
 }: {
-  collectionParams: ComputedRef<CollectionParams | null>
+  collectionParams: ComputedRef<CollectionParams>
   mediaType: SupportedMediaType
   t: Composer["t"]
 }) => {
   const pageTitle = computed(() => {
     const params = collectionParams.value
 
-    if (params) {
-      if (params.collection === "creator") {
-        return `${params.creator} | Openverse`
-      }
-
-      if (params.collection === "source") {
-        const sourceName = useProviderStore().getProviderName(
-          params.source,
-          mediaType
-        )
-        return `${t(`collection.pageTitle.source.${mediaType}`, { source: sourceName })} | Openverse`
-      }
-
-      if (params.collection === "tag") {
-        return `${t(`collection.pageTitle.tag.${mediaType}`, { tag: params.tag })} | Openverse`
-      }
+    if (params.collection === "creator") {
+      return `${params.creator} | Openverse`
     }
 
-    return "Openly Licensed Images, Audio and More | Openverse"
+    if (params.collection === "source") {
+      const sourceName = useProviderStore().getProviderName(
+        params.source,
+        mediaType
+      )
+      return `${t(`collection.pageTitle.source.${mediaType}`, { source: sourceName })} | Openverse`
+    }
+
+    return `${t(`collection.pageTitle.tag.${mediaType}`, { tag: params.tag })} | Openverse`
   })
 
   return {
