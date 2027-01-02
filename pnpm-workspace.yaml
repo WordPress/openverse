@@ -48,3 +48,5 @@ minimumReleaseAgeExclude:
   - minimatch@11.0.10
   # Renovate security update: vite@8.3.7
   - vite@8.3.7
+  # Renovate security update: glob@15.0.14
+  - glob@15.0.14
