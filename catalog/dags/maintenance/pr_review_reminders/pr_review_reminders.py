@@ -98,9 +98,13 @@ def parse_gh_date(d) -> datetime.datetime:
 
 
 def get_urgency_if_urgent(
-    gh: GitHubAPI, pr: dict, maintainers: set[str]
+    gh: GitHubAPI,
+    pr: dict,
+    maintainers: set[str],
+    events: list[dict] | None = None,
 ) -> ReviewDelta | None:
-    events = gh.get_issue_events(base_repo_name(pr), pr["number"])
+    if events is None:
+        events = gh.get_issue_events(base_repo_name(pr), pr["number"])
     ready_for_review_date = pr["created_at"]
     for event in reversed(events):
         # Find the latest "ready_for_review" event.
@@ -158,8 +162,69 @@ you may be pinged outside of the expected range.
 )
 
 
-def build_comment(review_delta: ReviewDelta, pr: dict):
-    user_handles = [f"@{req['login']}" for req in pr["requested_reviewers"]]
+def get_originally_requested_reviewers(events: list[dict]) -> list[str]:
+    """Return reviewer logins requested via PR events, excluding removed requests."""
+    requested: list[str] = []
+    for event in events:
+        event_name = event.get("event")
+        reviewer = event.get("requested_reviewer")
+        if not reviewer or "login" not in reviewer:
+            continue
+        login = reviewer["login"]
+        if event_name == "review_requested":
+            if login not in requested:
+                requested.append(login)
+        elif event_name == "review_request_removed" and login in requested:
+            requested.remove(login)
+    return requested
+
+
+def get_reviewers_to_ping(
+    pr: dict, events: list[dict], existing_reviews: list[dict]
+) -> list[str]:
+    """
+    Determine which reviewers should be pinged for an urgent PR.
+
+    Includes currently requested reviewers plus any originally requested
+    reviewers whose latest review is comment-only (`COMMENTED`) when the PR
+    has been updated after that review was submitted.
+    """
+    reviewers_to_ping = [req["login"] for req in pr["requested_reviewers"]]
+    pr_author = pr["user"]["login"]
+
+    latest_reviews: dict[str, dict] = {}
+    for review in existing_reviews:
+        reviewer = (review.get("user") or {}).get("login")
+        submitted_at = review.get("submitted_at")
+        if not reviewer or reviewer == pr_author or not submitted_at:
+            continue
+        prev = latest_reviews.get(reviewer)
+        if prev is None or parse_gh_date(submitted_at) >= parse_gh_date(
+            prev["submitted_at"]
+        ):
+            latest_reviews[reviewer] = review
+
+    pr_updated_at = parse_gh_date(pr["updated_at"])
+    for login in get_originally_requested_reviewers(events):
+        if login in reviewers_to_ping:
+            continue
+        latest_review = latest_reviews.get(login)
+        if (
+            latest_review is not None
+            and latest_review.get("state") == "COMMENTED"
+            and pr_updated_at > parse_gh_date(latest_review["submitted_at"])
+        ):
+            reviewers_to_ping.append(login)
+
+    return reviewers_to_ping
+
+
+def build_comment(
+    review_delta: ReviewDelta, pr: dict, reviewers_to_ping: list[str] | None = None
+):
+    if reviewers_to_ping is None:
+        reviewers_to_ping = [req["login"] for req in pr["requested_reviewers"]]
+    user_handles = [f"@{login}" for login in reviewers_to_ping]
     return user_handles, COMMENT_TEMPLATE.format(
         urgency_label=review_delta.urgency.label,
         urgency_days=review_delta.urgency.days,
@@ -232,12 +297,13 @@ def post_reminders(maintainers: set[str], github_pat: str, dry_run: bool):
 
     urgent_prs = []
     for pr in open_prs:
-        review_delta = get_urgency_if_urgent(gh, pr, maintainers)
+        events = gh.get_issue_events(base_repo_name(pr), pr["number"])
+        review_delta = get_urgency_if_urgent(gh, pr, maintainers, events=events)
         if review_delta:
-            urgent_prs.append((pr, review_delta))
+            urgent_prs.append((pr, review_delta, events))
 
     to_ping = []
-    for pr, review_delta in urgent_prs:
+    for pr, review_delta, events in urgent_prs:
         repo = base_repo_name(pr)
         previous_comments = gh.get_issue_comments(repo, pr["number"])
 
@@ -270,12 +336,7 @@ def post_reminders(maintainers: set[str], github_pat: str, dry_run: bool):
         if current_reminder:
             continue
 
-        if pr["requested_reviewers"] == []:
-            # no requested reviewers to ping, maybe in the future we ping
-            # the PR author or the whole openverse maintainers team?
-            continue
-
-        existing_reviews = gh.get_pull_reviews(base_repo_name(pr), pr["number"])
+        existing_reviews = gh.get_pull_reviews(repo, pr["number"])
 
         approved_reviews = [r for r in existing_reviews if r["state"] == "APPROVED"]
         if len(approved_reviews) >= get_min_required_approvals(
@@ -285,16 +346,22 @@ def post_reminders(maintainers: set[str], github_pat: str, dry_run: bool):
             # the requested reviewers.
             continue
 
+        reviewers_to_ping = get_reviewers_to_ping(pr, events, existing_reviews)
+        if not reviewers_to_ping:
+            # no requested or comment-only reviewers to ping
+            continue
+
         to_ping.append(
             (
                 pr,
                 review_delta,
                 reminder_comments,
+                reviewers_to_ping,
             )
         )
 
-    for pr, review_delta, previous_comments in to_ping:
-        user_handles, comment_body = build_comment(review_delta, pr)
+    for pr, review_delta, previous_comments, reviewers_to_ping in to_ping:
+        user_handles, comment_body = build_comment(review_delta, pr, reviewers_to_ping)
 
         logger.info(f"Pinging {', '.join(user_handles)} to review {pr['title']}")
         if not dry_run:

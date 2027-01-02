@@ -594,3 +594,124 @@ def test_falls_back_to_main_on_multiple_branch_levels(
     post_reminders.function(MAINTAINERS, "not_set", dry_run=False)
 
     assert past_due_pull["number"] not in github["posted_comments"]
+
+
+def _make_review_requested_event(login: str, created_at: str) -> dict:
+    return {
+        "event": "review_requested",
+        "created_at": created_at,
+        "requested_reviewer": make_requested_reviewer(login),
+    }
+
+
+def _make_review_request_removed_event(login: str, created_at: str) -> dict:
+    return {
+        "event": "review_request_removed",
+        "created_at": created_at,
+        "requested_reviewer": make_requested_reviewer(login),
+    }
+
+
+def _make_reviewer_review(
+    login: str,
+    state: str,
+    submitted_at: str,
+) -> dict:
+    review = make_review(state)
+    review["user"]["login"] = login
+    review["submitted_at"] = submitted_at
+    return review
+
+
+def test_pings_originally_requested_comment_only_reviewers_after_pr_update(github):
+    past_due_pull = make_pull(Urgency.LOW, old=True)
+    past_due_pull["requested_reviewers"] = []
+    past_due_pull["updated_at"] = "2022-06-17T12:00:00Z"
+    _setup_branch_protection(github, past_due_pull)
+
+    github["pulls"].append(past_due_pull)
+    github["events"][past_due_pull["number"]] = [
+        _make_review_requested_event("requested-commenter", "2022-06-10T10:00:00Z"),
+    ]
+    github["pull_reviews"][past_due_pull["number"]] = [
+        _make_reviewer_review(
+            "requested-commenter", "COMMENTED", "2022-06-16T10:00:00Z"
+        ),
+        _make_reviewer_review("adhoc-commenter", "COMMENTED", "2022-06-16T10:00:00Z"),
+    ]
+
+    post_reminders.function(MAINTAINERS, "not_set", dry_run=False)
+
+    assert past_due_pull["number"] in github["posted_comments"]
+    comment = github["posted_comments"][past_due_pull["number"]][0]
+    assert "@requested-commenter" in comment
+    assert "@adhoc-commenter" not in comment
+
+
+def test_pings_pending_and_comment_only_reviewers_together(github):
+    past_due_pull = make_pull(Urgency.LOW, old=True)
+    past_due_pull["requested_reviewers"] = [make_requested_reviewer("pending-reviewer")]
+    past_due_pull["updated_at"] = "2022-06-17T12:00:00Z"
+    _setup_branch_protection(github, past_due_pull)
+
+    github["pulls"].append(past_due_pull)
+    github["events"][past_due_pull["number"]] = [
+        _make_review_requested_event("pending-reviewer", "2022-06-10T10:00:00Z"),
+        _make_review_requested_event("commented-reviewer", "2022-06-10T10:00:00Z"),
+    ]
+    github["pull_reviews"][past_due_pull["number"]] = [
+        _make_reviewer_review(
+            "commented-reviewer", "COMMENTED", "2022-06-16T10:00:00Z"
+        ),
+    ]
+
+    post_reminders.function(MAINTAINERS, "not_set", dry_run=False)
+
+    assert past_due_pull["number"] in github["posted_comments"]
+    comment = github["posted_comments"][past_due_pull["number"]][0]
+    assert "@pending-reviewer" in comment
+    assert "@commented-reviewer" in comment
+
+
+def test_does_not_ping_comment_only_reviewer_if_pr_not_updated_after_review(github):
+    past_due_pull = make_pull(Urgency.LOW, old=True)
+    past_due_pull["requested_reviewers"] = []
+    past_due_pull["updated_at"] = "2022-06-16T10:00:00Z"
+    _setup_branch_protection(github, past_due_pull)
+
+    github["pulls"].append(past_due_pull)
+    github["events"][past_due_pull["number"]] = [
+        _make_review_requested_event("requested-commenter", "2022-06-10T10:00:00Z"),
+    ]
+    github["pull_reviews"][past_due_pull["number"]] = [
+        _make_reviewer_review(
+            "requested-commenter", "COMMENTED", "2022-06-16T10:00:00Z"
+        ),
+    ]
+
+    post_reminders.function(MAINTAINERS, "not_set", dry_run=False)
+
+    assert past_due_pull["number"] not in github["posted_comments"]
+
+
+def test_does_not_ping_unrequested_or_later_approved_comment_reviewer(github):
+    past_due_pull = make_pull(Urgency.LOW, old=True)
+    past_due_pull["requested_reviewers"] = []
+    past_due_pull["updated_at"] = "2022-06-17T12:00:00Z"
+    _setup_branch_protection(github, past_due_pull, min_required_approvals=2)
+
+    github["pulls"].append(past_due_pull)
+    github["events"][past_due_pull["number"]] = [
+        _make_review_requested_event("removed-reviewer", "2022-06-10T10:00:00Z"),
+        _make_review_request_removed_event("removed-reviewer", "2022-06-10T11:00:00Z"),
+        _make_review_requested_event("approved-reviewer", "2022-06-10T10:00:00Z"),
+    ]
+    github["pull_reviews"][past_due_pull["number"]] = [
+        _make_reviewer_review("removed-reviewer", "COMMENTED", "2022-06-16T10:00:00Z"),
+        _make_reviewer_review("approved-reviewer", "COMMENTED", "2022-06-15T10:00:00Z"),
+        _make_reviewer_review("approved-reviewer", "APPROVED", "2022-06-16T10:00:00Z"),
+    ]
+
+    post_reminders.function(MAINTAINERS, "not_set", dry_run=False)
+
+    assert past_due_pull["number"] not in github["posted_comments"]
