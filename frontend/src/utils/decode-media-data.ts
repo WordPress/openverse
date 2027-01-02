@@ -8,7 +8,7 @@ import type { ApiMedia, Media, Tag } from "#shared/types/media"
 import { useProviderStore } from "~/stores/provider"
 
 const mediaTypeExtensions: Record<MediaType, string[]> = {
-  [IMAGE]: ["jpg", "jpeg", "png", "gif", "svg"],
+  [IMAGE]: ["jpg", "jpeg", "png", "gif", "svg", "xcf", "djvu"],
   [AUDIO]: ["mp3", "wav", "ogg", "flac", "aac", "aiff", "mp32"],
   [VIDEO]: ["mp4", "webm", "mkv", "avi", "mov", "wmv", "flv", "mpg", "mpeg"],
   [MODEL_3D]: ["fbx", "obj", "stl", "dae", "3ds", "blend", "max", "obj", "ply"],

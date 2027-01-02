@@ -115,4 +115,20 @@ describe("decodeImageData", () => {
 
     expect(decodeMediaData(data, IMAGE)).toEqual(expected)
   })
+
+  it.each(["xcf", "djvu"])(
+    "extracts %s filetype from url when api filetype is missing",
+    (ext) => {
+      const data = {
+        ...requiredFields,
+        url: `https://example.com/file.${ext}`,
+        creator: "Creator",
+        title: `File.${ext}`,
+      }
+
+      const decoded = decodeMediaData(data, IMAGE)
+      expect(decoded.filetype).toBe(ext)
+      expect(decoded.title).toBe("File")
+    }
+  )
 })
