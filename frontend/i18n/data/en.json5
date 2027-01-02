@@ -169,6 +169,17 @@ _{link}_ part of "The translation for English locale is incomplete. Help us get 
    * _{link}_ part of "Openverse adheres to the _{link}_." */
 
   "privacy.intro.link": "privacy policy of all WordPress.org websites",
+  "privacy.principles.title": "Our Privacy Principles",
+  "privacy.principles.content": "{'Openverse'} is designed to be privacy-respecting by default. We aim to collect only anonymous, aggregate information needed to operate and improve the service, without building personal profiles or tracking individuals across websites.",
+  "privacy.storedData.title": "What Data Is and Isn't Stored",
+  "privacy.storedData.stored.title": "Data that is stored",
+  "privacy.storedData.stored.intro": "Depending on how you use {'Openverse'}, small amounts of data are stored to support core functionality, maintain site reliability, and improve the search experience:",
+  "privacy.storedData.stored.recentSearches": "Recent searches: Stored only in your browser's local storage on your device so you can quickly repeat or clear previous queries.",
+  "privacy.storedData.stored.preferences": "Preferences and feature settings: Functional cookies store choices such as your preferred layout, filters, and feature preferences (including opting out of analytics) so {'Openverse'} works consistently across visits.",
+  "privacy.storedData.stored.analytics": "Anonymous usage metrics: Unless you opt out, {'Openverse'} records aggregate, privacy-respecting analytics (such as page views, search queries, and interaction events) through Plausible without advertising or cross-site tracking cookies.",
+  "privacy.storedData.stored.logs": "Operational logs: Search requests and technical error telemetry may be temporarily recorded in server request logs to diagnose outages, prevent abuse, and maintain reliability.",
+  "privacy.storedData.notStored.title": "Data that is not stored",
+  "privacy.storedData.notStored.content": "{'Openverse'} does not require user accounts and does not store personal profiles, personally identifiable tracking cookies, or cross-site browsing histories. We never sell user data or share it with advertisers.",
   "privacy.cookies.title": "Cookies",
   /** privacy.cookies.content.a-b are parts of a single statement */
   "privacy.cookies.content.a": "{'Openverse'} uses cookies to store information about visitor's preferences and information about their web browsers. We use this information to improve the user experience of the site.",

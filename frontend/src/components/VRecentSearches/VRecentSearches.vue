@@ -6,6 +6,7 @@
 import VButton from "~/components/VButton.vue"
 import VIcon from "~/components/VIcon/VIcon.vue"
 import VIconButton from "~/components/VIconButton/VIconButton.vue"
+import VLink from "~/components/VLink.vue"
 
 const props = withDefaults(
   defineProps<{
@@ -118,7 +119,13 @@ const handleTab = (idx: number) => {
     <span
       class="mt-auto p-3 text-sm leading-close text-secondary lg:leading-snug"
     >
-      {{ $t("recentSearches.disclaimer") }}
+      <VLink
+        href="/privacy"
+        class="text-curr underline hover:text-default"
+        @keydown.tab.exact="emit('last-tab')"
+      >
+        {{ $t("recentSearches.disclaimer") }}
+      </VLink>
     </span>
   </div>
 </template>
