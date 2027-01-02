@@ -91,15 +91,19 @@ provide(ShowScrollButtonKey, showScrollButton)
       id="main-page"
       class="main-page flex h-full w-full min-w-0 flex-col justify-between overflow-y-auto"
     >
-      <slot />
+      <div class="flex flex-col">
+        <slot />
+        <div
+          class="pointer-events-none sticky bottom-0 z-10 mt-auto flex h-0 items-end justify-end pe-4"
+        >
+          <VScrollButton
+            v-show="showScrollButton"
+            data-testid="scroll-button"
+          />
+        </div>
+      </div>
       <VFooter mode="content" class="border-t border-default bg-default" />
     </div>
-
-    <VScrollButton
-      v-show="showScrollButton"
-      :is-filter-sidebar-visible="isSidebarVisible"
-      data-testid="scroll-button"
-    />
   </div>
 </template>
 

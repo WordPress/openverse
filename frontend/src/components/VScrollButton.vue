@@ -1,17 +1,8 @@
 <script setup lang="ts">
 import { useNuxtApp, useRoute } from "#imports"
-import { computed } from "vue"
 
 import { useSearchStore } from "~/stores/search"
 import { useMediaStore } from "~/stores/media"
-
-const positionWithoutSidebar = "ltr:right-4 rtl:left-4"
-const positionWithSidebar = "ltr:right-[22rem] rtl:left-[22rem]"
-
-const props = withDefaults(
-  defineProps<{ isFilterSidebarVisible?: boolean }>(),
-  { isFilterSidebarVisible: true }
-)
 
 const route = useRoute()
 const { $sendCustomEvent } = useNuxtApp()
@@ -27,9 +18,6 @@ const ANALYTICS_ROUTES = [
   "audio-collection",
 ]
 
-const hClass = computed(() =>
-  props.isFilterSidebarVisible ? positionWithSidebar : positionWithoutSidebar
-)
 const scrollToTop = () => {
   const routeName = route.name?.toString().split("__")[0]
 
@@ -63,8 +51,7 @@ const scrollToTop = () => {
   <button
     :aria-label="$t('browsePage.aria.scroll')"
     type="button"
-    class="scroll fixed bottom-4 ms-auto mb-4 h-14 w-14 rounded-full bg-primary text-center text-over-dark transition-all duration-100 ease-linear hover:bg-primary-hover hover:shadow-md"
-    :class="hClass"
+    class="scroll pointer-events-auto mb-4 h-14 w-14 rounded-full bg-primary text-center text-over-dark transition-all duration-100 ease-linear hover:bg-primary-hover hover:shadow-md"
     @click="scrollToTop"
     @keydown.tab.exact="$emit('tab', $event)"
   >
