@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "~~/test/unit/test-utils/pinia"
 
 import { IMAGE } from "#shared/constants/media"
-import { decodeMediaData } from "~/utils/decode-media-data"
+import { decodeMediaData, isDjvuMedia } from "~/utils/decode-media-data"
 
 const requiredFields = {
   id: "id",
@@ -114,5 +114,37 @@ describe("decodeImageData", () => {
     }
 
     expect(decodeMediaData(data, IMAGE)).toEqual(expected)
+  })
+})
+
+describe("isDjvuMedia", () => {
+  it.each([
+    { filetype: "djvu", url: "https://example.com/file" },
+    { filetype: "DJVU", url: "https://example.com/file" },
+    { filetype: "image/vnd.djvu", url: "https://example.com/file" },
+    { filetype: "image/x-djvu", url: "https://example.com/file" },
+    { filetype: "image/x.djvu", url: "https://example.com/file" },
+    {
+      filetype: undefined,
+      url: "https://upload.wikimedia.org/wikipedia/commons/1/12/Scan.djvu?download=1",
+    },
+    {
+      filetype: "Unknown",
+      url: "https://upload.wikimedia.org/wikipedia/commons/1/12/Scan.DJVU",
+    },
+  ])("returns true for DjVu media (%o)", (media) => {
+    expect(isDjvuMedia(media)).toBe(true)
+  })
+
+  it.each([
+    { filetype: "jpg", url: "https://example.com/image.jpg" },
+    {
+      filetype: "png",
+      url: "https://example.com/preview.png?source=book.djvu",
+    },
+    { filetype: undefined, url: "https://example.com/image.jpeg" },
+    { filetype: undefined, url: "" },
+  ])("returns false for non-DjVu media (%o)", (media) => {
+    expect(isDjvuMedia(media)).toBe(false)
   })
 })
