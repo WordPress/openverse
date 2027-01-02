@@ -1,6 +1,11 @@
 import { h } from "vue"
 
-import { ECONNABORTED, ERR_UNKNOWN, NO_RESULT } from "#shared/constants/errors"
+import {
+  CHALLENGED,
+  ECONNABORTED,
+  ERR_UNKNOWN,
+  NO_RESULT,
+} from "#shared/constants/errors"
 
 import VErrorSection from "~/components/VErrorSection/VErrorSection.vue"
 
@@ -60,6 +65,19 @@ export const UnknownError: Story = {
   args: {
     fetchingError: {
       code: ERR_UNKNOWN,
+      requestKind: "search",
+      searchType: "image",
+    },
+  },
+}
+
+export const Challenged: Story = {
+  ...ErrorPageTemplate,
+  name: "Challenged",
+
+  args: {
+    fetchingError: {
+      code: CHALLENGED,
       requestKind: "search",
       searchType: "image",
     },

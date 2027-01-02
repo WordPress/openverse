@@ -2,7 +2,12 @@ import { defineNuxtPlugin } from "#imports"
 
 import { isAxiosError } from "axios"
 
-import { ERR_UNKNOWN, ErrorCode, errorCodes } from "#shared/constants/errors"
+import {
+  CHALLENGED,
+  ERR_UNKNOWN,
+  ErrorCode,
+  errorCodes,
+} from "#shared/constants/errors"
 import type { SupportedSearchType } from "#shared/constants/media"
 import type { FetchingError, RequestKind } from "#shared/types/fetch-state"
 import { debug } from "~/utils/console"
@@ -50,6 +55,9 @@ function normalizeProxyFetchError(
   }
   if (typeof errorData?.code === "string" && isValidErrorCode(errorData.code)) {
     fetchingError.code = errorData.code
+  }
+  if (error.response?.headers.get("cf-mitigated") === "challenge") {
+    fetchingError.code = CHALLENGED
   }
 
   const retryAfter = error.response?.headers.get("retry-after")
@@ -160,6 +168,11 @@ export function recordError(
      */
     const { $sendCustomEvent } = nuxtApp
     $sendCustomEvent("NETWORK_ERROR", {
+      requestKind: fetchingError.requestKind,
+      searchType: fetchingError.searchType,
+    })
+  } else if (import.meta.client && fetchingError.code === CHALLENGED) {
+    nuxtApp.$sendCustomEvent("REQUEST_CHALLENGED", {
       requestKind: fetchingError.requestKind,
       searchType: fetchingError.searchType,
     })

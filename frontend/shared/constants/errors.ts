@@ -9,11 +9,18 @@ export const ECONNABORTED = "ECONNABORTED"
 
 export const ERR_UNKNOWN = "ERR_UNKNOWN"
 
+/**
+ * Cloudflare answered a background request with a challenge, which the browser
+ * can only complete when it loads a full page.
+ */
+export const CHALLENGED = "CHALLENGED"
+
 export const customErrorCodes = [
   NO_RESULT,
   SERVER_TIMEOUT,
   ECONNABORTED,
   ERR_UNKNOWN,
+  CHALLENGED,
 ] as const
 
 /**
@@ -42,6 +49,7 @@ export const clientSideErrorCodes: readonly ErrorCode[] = [
   SERVER_TIMEOUT,
   NO_RESULT,
   ERR_UNKNOWN,
+  CHALLENGED,
   "ERR_NETWORK",
   "ETIMEDOUT",
 ] as const

@@ -8,7 +8,7 @@ import {
   useNuxtApp,
   useRoute,
 } from "#imports"
-import { computed, ref, watch } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { watchDebounced } from "@vueuse/core"
 import { storeToRefs } from "pinia"
@@ -17,6 +17,7 @@ import { skipToContentTargetId } from "#shared/constants/window"
 import { areQueriesEqual } from "#shared/utils/search-query-transform"
 import { handledClientSide, isRetriable } from "#shared/utils/errors"
 import type { Results } from "#shared/types/result"
+import { reloadIfChallenged } from "~/utils/challenge"
 import { useFeatureFlagStore } from "~/stores/feature-flag"
 import { useMediaStore } from "~/stores/media"
 import { isSearchTypeSupported, useSearchStore } from "~/stores/search"
@@ -114,6 +115,11 @@ const handleLoadMore = async () => {
   await fetchMedia({ shouldPersistMedia: true })
 }
 
+let hasLeftPage = false
+onBeforeUnmount(() => {
+  hasLeftPage = true
+})
+
 // Lazy, so that navigating to the search page doesn't wait for the API
 // response. The results grid shows a loading state until the results arrive.
 useLazyAsyncData(
@@ -128,6 +134,9 @@ useLazyAsyncData(
      */
     document.getElementById("main-page")?.scroll(0, 0)
     const res = await fetchMedia()
+    if (!hasLeftPage) {
+      reloadIfChallenged(fetchingError.value)
+    }
 
     const error = !res
       ? (fetchingError.value ?? "Fetch media error") // middleware in SSR returned an error

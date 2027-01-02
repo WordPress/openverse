@@ -61,6 +61,10 @@ export const useActiveMediaStore = defineStore(ACTIVE_MEDIA, {
       this.status = "paused"
     },
 
+    resumeActiveMediaItem() {
+      this.status = "playing"
+    },
+
     ejectActiveMediaItem() {
       this.status = "ejected"
       this.id = null

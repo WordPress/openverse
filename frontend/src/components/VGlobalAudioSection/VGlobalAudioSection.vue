@@ -78,6 +78,22 @@ const handleError = (event: Event) => {
   activeMediaStore.setMessage({ message: errorMsg })
 }
 
+/**
+ * The store follows the active audio element here, not in the audio tracks,
+ * because the element can outlive the track that started it. The `ejected`
+ * status is kept, because the `pause` event fires after the player is closed.
+ */
+const handlePlay = () => {
+  if (activeMediaStore.status === "paused") {
+    activeMediaStore.resumeActiveMediaItem()
+  }
+}
+const handlePause = () => {
+  if (activeMediaStore.status === "playing") {
+    activeMediaStore.pauseActiveMediaItem()
+  }
+}
+
 watch(
   activeAudio.obj,
   (audio, _, onInvalidate) => {
@@ -85,9 +101,13 @@ watch(
       return
     }
     audio.addEventListener("error", handleError)
+    audio.addEventListener("play", handlePlay)
+    audio.addEventListener("pause", handlePause)
 
     onInvalidate(() => {
       audio.removeEventListener("error", handleError)
+      audio.removeEventListener("play", handlePlay)
+      audio.removeEventListener("pause", handlePause)
     })
   },
   { immediate: true }

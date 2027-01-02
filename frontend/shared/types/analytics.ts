@@ -482,6 +482,19 @@ export type Events = {
   }
 
   /**
+   * Description: Recorded when Cloudflare challenges a background request,
+   * which the browser can't complete without loading a full page.
+   * Questions:
+   * - How often do the bot rules stop real visitors?
+   */
+  REQUEST_CHALLENGED: {
+    /** The kind of request that was challenged */
+    requestKind: RequestKind
+    /** The search type when the request was challenged */
+    searchType: SupportedSearchType
+  }
+
+  /**
    * Description: Time client-side search responses. Gives us observability into
    * real user experience of search timings.
    * Questions:
