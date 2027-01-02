@@ -25,14 +25,13 @@ from pathlib import Path
 
 import pendulum
 import requests
-from airflow import XComArg
 from airflow.exceptions import AirflowNotFoundException
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 from airflow.providers.standard.operators.python import (
     PythonOperator,
     ShortCircuitOperator,
 )
-from airflow.sdk import BaseOperator, TaskGroup, TriggerRule
+from airflow.sdk import BaseOperator, TaskGroup, TriggerRule, XComArg
 from airflow.sdk.exceptions import AirflowSkipException
 
 from common.constants import (
@@ -40,7 +39,6 @@ from common.constants import (
     IMAGE,
     POSTGRES_CONN_ID,
     RUN_TS_NODASH_TEMPLATE,
-    XCOM_PULL_TEMPLATE,
 )
 from common.loader import provider_details, reporting, sql
 from common.sql import PGExecuteQueryOperator, PostgresHook
@@ -430,9 +428,7 @@ class INaturalistDataIngester(ProviderDataIngester):
                     retries=0,
                     max_active_tis_per_dag=1,
                     op_kwargs={
-                        "intermediate_table": XCOM_PULL_TEMPLATE.format(
-                            create_loading_table.task_id, "return_value"
-                        ),
+                        "intermediate_table": create_loading_table.output,
                         "identifier": LOADER_ARGS["identifier"],
                     },
                     doc_md=(
@@ -447,7 +443,7 @@ class INaturalistDataIngester(ProviderDataIngester):
                     # consider that in scheduling.
                     weight_rule="absolute",
                 ).expand(
-                    op_args=XComArg(get_batches, "return_value"),
+                    op_args=get_batches.output,
                 )
 
                 consolidate_load_statistics = PythonOperator(
@@ -477,12 +473,8 @@ class INaturalistDataIngester(ProviderDataIngester):
         # table, clean it, and upsert it to the final target. This is not strictly
         # comparable to the time it takes to load from the s3 source.
         ingestion_metrics = {
-            "duration": XCOM_PULL_TEMPLATE.format(
-                consolidate_load_statistics.task_id, "duration"
-            ),
-            "record_counts_by_media_type": XCOM_PULL_TEMPLATE.format(
-                consolidate_load_statistics.task_id, "return_value"
-            ),
+            "duration": XComArg(consolidate_load_statistics, key="duration"),
+            "record_counts_by_media_type": consolidate_load_statistics.output,
         }
 
         return ingest_data, ingestion_metrics

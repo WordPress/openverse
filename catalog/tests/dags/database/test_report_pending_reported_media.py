@@ -2,7 +2,10 @@ from unittest import mock
 
 import pytest
 
-from database.report_pending_reported_media import report_actionable_records
+from database.report_pending_reported_media import (
+    create_dag,
+    report_actionable_records,
+)
 
 
 def _make_reported_records_data(media_type: str):
@@ -59,3 +62,20 @@ def test_report_actionable_records_no_data_message():
             "No records require review at this time"
             in send_message_mock.call_args.args[0]
         )
+
+
+def test_create_dag_resolves_report_counts_xcom_args():
+    dag = create_dag()
+    report_task = dag.get_task("report_pending_media_reports")
+
+    ti = mock.MagicMock()
+    ti.xcom_pull.side_effect = lambda task_ids=None, key="return_value", **kwargs: {
+        "source_task": task_ids,
+        "key": key,
+    }
+    report_task.render_template_fields({"ti": ti, "task_instance": ti})
+
+    assert report_task.op_kwargs["report_counts_by_media_type"] == {
+        "audio": {"source_task": "get_pending_audio_reports", "key": "return_value"},
+        "image": {"source_task": "get_pending_image_reports", "key": "return_value"},
+    }

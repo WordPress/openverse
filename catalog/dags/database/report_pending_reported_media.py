@@ -25,7 +25,6 @@ from common.constants import (
     DAG_DEFAULT_ARGS,
     MEDIA_TYPES,
     OPENLEDGER_API_CONN_ID,
-    XCOM_PULL_TEMPLATE,
 )
 from common.sql import PostgresHook
 
@@ -159,9 +158,7 @@ def create_dag():
                 },
             )
 
-            report_counts_by_media_type[media_type] = XCOM_PULL_TEMPLATE.format(
-                get_reports.task_id, "return_value"
-            )
+            report_counts_by_media_type[media_type] = get_reports.output
             get_reports_tasks.append(get_reports)
 
         report_pending_reports = PythonOperator(

@@ -69,7 +69,7 @@ from string import Template
 
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.providers.standard.operators.python import PythonOperator
-from airflow.sdk import DAG, TaskGroup, TriggerRule, Variable, task
+from airflow.sdk import DAG, TaskGroup, TriggerRule, Variable, XComArg, task
 from airflow.sdk.definitions.mappedoperator import MappedOperator
 from airflow.sdk.definitions.param import Param
 from airflow.sdk.exceptions import AirflowSkipException
@@ -81,7 +81,6 @@ from common.constants import (
     DAG_DEFAULT_ARGS,
     RUN_DATE,
     RUN_TS_NODASH_TEMPLATE,
-    XCOM_PULL_TEMPLATE,
 )
 from common.constants import POSTGRES_CONN_ID as DB_CONN_ID
 from common.loader import loader, reporting, s3, sql
@@ -247,9 +246,7 @@ def create_ingestion_workflow(
                     task_id=append_day_shift("copy_to_s3"),
                     python_callable=s3.copy_file_to_s3,
                     op_kwargs={
-                        "tsv_file_path": XCOM_PULL_TEMPLATE.format(
-                            pull_data.task_id, f"{media_type}_tsv"
-                        ),
+                        "tsv_file_path": XComArg(pull_data, key=f"{media_type}_tsv"),
                         "s3_bucket": OPENVERSE_BUCKET,
                         "s3_prefix": DATE_PARTITION_ARG_TEMPLATE.substitute(
                             media_type=media_type,
@@ -275,9 +272,7 @@ def create_ingestion_workflow(
                     op_kwargs={
                         "postgres_conn_id": DB_CONN_ID,
                         "bucket": OPENVERSE_BUCKET,
-                        "s3_key": XCOM_PULL_TEMPLATE.format(
-                            copy_to_s3.task_id, "s3_key"
-                        ),
+                        "s3_key": XComArg(copy_to_s3, key="s3_key"),
                         "identifier": identifier,
                         "media_type": media_type,
                     },
@@ -300,16 +295,10 @@ def create_ingestion_workflow(
                     op_kwargs={
                         "postgres_conn_id": DB_CONN_ID,
                         "media_type": media_type,
-                        "tsv_version": XCOM_PULL_TEMPLATE.format(
-                            copy_to_s3.task_id, "tsv_version"
-                        ),
+                        "tsv_version": XComArg(copy_to_s3, key="tsv_version"),
                         "identifier": identifier,
-                        "loaded_count": XCOM_PULL_TEMPLATE.format(
-                            load_from_s3.task_id, "return_value"
-                        ),
-                        "duplicates_count": XCOM_PULL_TEMPLATE.format(
-                            clean_data.task_id, "return_value"
-                        ),
+                        "loaded_count": load_from_s3.output,
+                        "duplicates_count": clean_data.output,
                     },
                 )
                 drop_loading_table = PythonOperator(
@@ -325,9 +314,7 @@ def create_ingestion_workflow(
                 [create_loading_table, copy_to_s3] >> load_from_s3
                 load_from_s3 >> clean_data >> upsert_data >> drop_loading_table
 
-                record_counts_by_media_type[media_type] = XCOM_PULL_TEMPLATE.format(
-                    upsert_data.task_id, "return_value"
-                )
+                record_counts_by_media_type[media_type] = upsert_data.output
                 load_tasks.append(load_data)
 
         pull_data >> load_tasks
@@ -341,7 +328,7 @@ def create_ingestion_workflow(
             load_tasks >> postingestion_tasks
 
     ingestion_metrics = {
-        "duration": XCOM_PULL_TEMPLATE.format(pull_data.task_id, "duration"),
+        "duration": XComArg(pull_data, key="duration"),
         "record_counts_by_media_type": record_counts_by_media_type,
     }
 
