@@ -40,7 +40,7 @@ const href = computed(() => {
 
 const sendSelectSearchResultEvent = (
   audio: AudioDetail,
-  { inWaveform }: AudioTrackClickEvent
+  { event, inWaveform }: AudioTrackClickEvent
 ) => {
   // Only send the event when the click navigates to the single result page.
   // If the click is in waveform or audio-control button, it controls the audio player.
@@ -48,6 +48,9 @@ const sendSelectSearchResultEvent = (
     return
   }
   useAudioSnackbar().hide()
+  if (event.button !== 0) {
+    return
+  }
   $sendCustomEvent("SELECT_SEARCH_RESULT", {
     ...searchStore.searchParamsForEvent,
     id: audio.id,
