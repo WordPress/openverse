@@ -1,6 +1,21 @@
 <script setup lang="ts">
-const getRandomSize = (max = 250, min = 70) => {
-  return Math.floor(Math.random() * (max - min) + min)
+import { rand } from "#shared/utils/prng"
+
+const props = withDefaults(
+  defineProps<{
+    seed?: number
+  }>(),
+  {
+    seed: 1,
+  }
+)
+
+const getRandomSize = (lineIndex: number, max = 250, min = 70) => {
+  const random = rand((props.seed * 10 + lineIndex) * 2654435761)
+  for (let i = 0; i < 6; i++) {
+    random()
+  }
+  return Math.floor(random() * (max - min) + min)
 }
 </script>
 
@@ -17,7 +32,7 @@ const getRandomSize = (max = 250, min = 70) => {
             v-for="idx in 2"
             :key="idx"
             class="row-line shimmering h-3 rounded bg-secondary"
-            :style="{ width: `${getRandomSize()}px` }"
+            :style="{ width: `${getRandomSize(idx)}px` }"
           />
           <div class="inline-flex gap-2 space-x-1">
             <div class="shimmering h-3 w-14 rounded bg-secondary" />
@@ -52,5 +67,11 @@ const getRandomSize = (max = 250, min = 70) => {
     theme("backgroundColor.secondary") 36%
   );
   background-size: 1000px 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmering {
+    animation: none;
+  }
 }
 </style>

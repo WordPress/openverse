@@ -7,6 +7,7 @@
 import { computed, inject, ref } from "vue"
 
 import type { SupportedSearchType } from "#shared/constants/media"
+import { rand } from "#shared/utils/prng"
 import { IsSidebarVisibleKey } from "#shared/types/provides"
 
 import VAudioTrackSkeleton from "~/components/VSkeleton/VAudioTrackSkeleton.vue"
@@ -22,8 +23,12 @@ const props = withDefaults(
   }
 )
 
-function getRandomSize(max = 300, min = 100) {
-  return Math.floor(Math.random() * (max - min) + min)
+function getRandomSize(index: number, max = 300, min = 100) {
+  const random = rand(index * 2654435761)
+  for (let i = 0; i < 6; i++) {
+    random()
+  }
+  return Math.floor(random() * (max - min) + min)
 }
 
 const elementCount = computed(() => {
@@ -62,12 +67,12 @@ const isSidebarVisible = inject(IsSidebarVisibleKey, ref(false))
         v-for="idx in elementCount"
         :key="idx"
         class="mb-4"
-        :style="{ height: `${getRandomSize()}px` }"
+        :style="{ height: `${getRandomSize(idx)}px` }"
       />
     </div>
 
     <template v-if="isForTab === 'audio'">
-      <VAudioTrackSkeleton v-for="idx in elementCount" :key="idx" />
+      <VAudioTrackSkeleton v-for="idx in elementCount" :key="idx" :seed="idx" />
     </template>
   </section>
 </template>
