@@ -90,6 +90,13 @@ The `.env` file is split into four sections:
 
 The `.env` file does not need to be modified if you only want to run the tests.
 
+For a custom Airflow database password, set `AIRFLOW_DB_PASSWORD` to a non-empty
+value in `.env` or in the shell before the upstream database is first
+initialized. Update `AIRFLOW__DATABASE__SQL_ALCHEMY_CONN` in `catalog/.env` with
+the matching password, URL-encoding it in the connection string as needed. When
+`AIRFLOW_DB_PASSWORD` is unset, initialization uses the local default `airflow`.
+Existing databases require a separate password change.
+
 ### Running & Testing
 
 Use the `catalog/up` recipe to start the catalog's Docker compose stack:
