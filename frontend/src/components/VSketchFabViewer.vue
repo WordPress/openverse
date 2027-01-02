@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n, useNuxtApp } from "#imports"
-import { ref, onMounted } from "vue"
+import { onBeforeUnmount, onMounted, ref } from "vue"
 
 import { loadScript } from "#shared/utils/load-script"
 
@@ -25,48 +25,54 @@ const emit = defineEmits<{ failure: [] }>()
 
 const { t } = useI18n({ useScope: "global" })
 const label = t("sketchfabIframeTitle", { sketchfab: "Sketchfab" })
-const node = ref<Element | undefined>()
+const container = ref<HTMLDivElement | undefined>()
+let isUnmounted = false
 const { $captureException, $captureMessage } = useNuxtApp()
 
 const initSketchfab = async () => {
   await loadScript(sketchfabUrl)
+  if (isUnmounted || !container.value) {
+    return
+  }
   if (typeof window.Sketchfab === "undefined") {
     $captureMessage("Unable to find window.Sketchfab after loading")
     return
   }
 
-  if (!node.value) {
-    // This is impossible as far as I can tell as the
-    // function is only called in `onMounted`
-    return
-  }
+  const iframe = document.createElement("iframe")
+  iframe.id = "sketchfab-iframe"
+  iframe.setAttribute(
+    "sandbox",
+    "allow-scripts allow-same-origin allow-popups allow-forms"
+  )
+  iframe.title = label
+  iframe.setAttribute("aria-label", label)
+  iframe.setAttribute("allow", "autoplay; fullscreen; vr")
+  iframe.className = "h-full w-full"
 
-  const sf = new window.Sketchfab(node.value)
+  const sf = new window.Sketchfab(iframe)
   sf.init(props.uid, {
     error: (e: unknown) => {
       $captureException(e)
       emit("failure")
     },
   })
+
+  // Attach only after Sketchfab.init sets `iframe.src` so the browser does
+  // not navigate a live `about:blank` iframe and push an extra history entry.
+  container.value.replaceChildren(iframe)
 }
 
 onMounted(() => {
   initSketchfab()
 })
+
+onBeforeUnmount(() => {
+  isUnmounted = true
+  container.value?.replaceChildren()
+})
 </script>
 
 <template>
-  <div class="block aspect-2/1">
-    <iframe
-      id="sketchfab-iframe"
-      ref="node"
-      src=""
-      sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-      :title="label"
-      :aria-label="label"
-      allow="autoplay; fullscreen; vr"
-      :autoplay="true"
-      class="h-full w-full"
-    />
-  </div>
+  <div ref="container" class="block aspect-2/1" />
 </template>
