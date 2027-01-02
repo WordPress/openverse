@@ -1,14 +1,21 @@
 import { useI18n } from "#imports"
-import { ref, watch, onMounted, reactive, h } from "vue"
+import { ref, onMounted, reactive, h } from "vue"
 
-import { useEffect } from "@storybook/preview-api"
+import { useEffect, useGlobals } from "@storybook/preview-api"
+
+import { setupRtlSync } from "./rtl-sync"
 
 const languageDirection = reactive({ value: "ltr" })
+let updateGlobalsFn = () => {}
 
-export const WithRTL = (story, context) => {
+export const WithRTL = (story) => {
+  const [globals, updateGlobals] = useGlobals()
+  updateGlobalsFn = updateGlobals
+  languageDirection.value = globals.languageDirection ?? "ltr"
+
   useEffect(() => {
-    languageDirection.value = context.globals.languageDirection
-  }, [context.globals.languageDirection])
+    languageDirection.value = globals.languageDirection ?? "ltr"
+  }, [globals.languageDirection])
 
   return {
     components: { story },
@@ -16,21 +23,19 @@ export const WithRTL = (story, context) => {
       const element = ref()
       const i18n = useI18n({ useScope: "global" })
 
-      onMounted(() => {
-        watch(
-          languageDirection,
-          async (direction) => {
-            await i18n.setLocale(direction.value === "rtl" ? "ar" : "en")
+      const setDocumentDir = (dir) => {
+        if (element.value) {
+          element.value.ownerDocument.documentElement.setAttribute("dir", dir)
+        }
+      }
 
-            if (element.value) {
-              element.value.ownerDocument.documentElement.setAttribute(
-                "dir",
-                direction?.value ?? "ltr"
-              )
-            }
-          },
-          { immediate: true }
-        )
+      onMounted(() => {
+        setupRtlSync({
+          i18n,
+          languageDirection,
+          setDocumentDir,
+          updateGlobals: (nextGlobals) => updateGlobalsFn(nextGlobals),
+        })
       })
       return () => h("div", { ref: element }, [h(story())])
     },
