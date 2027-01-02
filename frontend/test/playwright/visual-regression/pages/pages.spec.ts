@@ -34,7 +34,8 @@ for (const [contentPage, title] of Object.entries(contentPages)) {
           await preparePageForTests(page, breakpoint)
 
           await page.goto(pathWithDir(contentPage, dir))
-          // Ensure the page is hydrated
+          // Ensure the page is hydrated (static prerendered HTML already renders <h1> and <select value="system"> before onMounted runs)
+          await expect(page.locator("[data-hydrated='true']")).toBeAttached()
           await expect(getH1(page, t(`${title}.title`, dir))).toBeVisible()
           await expect(getThemeSwitcher(page, dir)).toHaveValue("system")
 

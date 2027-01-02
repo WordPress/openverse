@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, useNuxtApp } from "#imports"
+import { defineAsyncComponent, useNuxtApp, useState } from "#imports"
 import { computed } from "vue"
 
 import type { TranslationBannerId, BannerId } from "#shared/types/banners"
@@ -17,11 +17,15 @@ const VAnalyticsNotice = defineAsyncComponent(
 const uiStore = useUiStore()
 const localeProperties = useNuxtApp().$i18n.localeProperties
 
-const shouldShowTranslationBanner = computed(() =>
-  uiStore.shouldShowTranslationBanner(localeProperties.value as LocaleObject)
+const areCookiesHydrated = useState("prerendered-cookies-hydrated", () => true)
+
+const shouldShowTranslationBanner = computed(
+  () =>
+    areCookiesHydrated.value &&
+    uiStore.shouldShowTranslationBanner(localeProperties.value as LocaleObject)
 )
 const shouldShowAnalyticsBanner = computed(
-  () => uiStore.shouldShowAnalyticsBanner
+  () => areCookiesHydrated.value && uiStore.shouldShowAnalyticsBanner
 )
 
 const translationBannerId = computed<TranslationBannerId>(
