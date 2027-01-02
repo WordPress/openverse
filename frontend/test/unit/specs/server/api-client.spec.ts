@@ -49,6 +49,7 @@ describe("createOpenverseApiClient", () => {
     expect(headers.get("x-ov-cf-timestamp")).toMatch(/^\d+$/)
     expect(headers.get("x-ov-cf-mac")).toMatch(/^[\w-]{43}$/)
     expect(headers.get("user-agent")).toContain("Openverse")
+    expect(headers.get("x-requested-with")).toBe("Openverse.org-SSR")
   })
 
   it("does not sign the requests without the secret", async () => {
@@ -56,5 +57,6 @@ describe("createOpenverseApiClient", () => {
 
     expect(headers.has("x-ov-cf-timestamp")).toBe(false)
     expect(headers.has("x-ov-cf-mac")).toBe(false)
+    expect(headers.get("x-requested-with")).toBe("Openverse.org-SSR")
   })
 })

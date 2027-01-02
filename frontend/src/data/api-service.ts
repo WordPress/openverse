@@ -3,7 +3,10 @@ import { useRuntimeConfig } from "#imports"
 import { AxiosRequestConfig, AxiosResponse, create } from "axios"
 
 import { AUDIO, type SupportedMediaType } from "#shared/constants/media"
-import { userAgentHeader } from "#shared/constants/user-agent.mjs"
+import {
+  getRequestedWithHeader,
+  userAgentHeader,
+} from "#shared/constants/user-agent.mjs"
 import { mediaSlug } from "#shared/utils/query-utils"
 import type { Events } from "#shared/types/analytics"
 import type { Media } from "#shared/types/media"
@@ -154,6 +157,7 @@ export const createApiClient = ({
 
   const headers: AxiosRequestConfig["headers"] = {
     ...(import.meta.server ? userAgentHeader : {}),
+    ...getRequestedWithHeader(import.meta.server),
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
   }
 

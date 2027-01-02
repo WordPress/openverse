@@ -6,7 +6,10 @@ import {
   type OpenverseClient,
 } from "@openverse/api-client"
 
-import { userAgentHeader } from "#shared/constants/user-agent.mjs"
+import {
+  getRequestedWithHeader,
+  userAgentHeader,
+} from "#shared/constants/user-agent.mjs"
 
 const REQUEST_TIMEOUT_MS = 30_000
 
@@ -54,7 +57,10 @@ export const createOpenverseApiClient = ({
   createClient({
     baseUrl: apiUrl,
     credentials,
-    headers: userAgentHeader,
+    headers: {
+      ...userAgentHeader,
+      ...getRequestedWithHeader(true),
+    },
     fetch: (request) => {
       const headers = new Headers(request.headers)
       if (signingSecret) {

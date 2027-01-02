@@ -3,6 +3,10 @@ import { defineNuxtPlugin, useRuntimeConfig } from "#imports"
 import { Mutex, MutexInterface } from "async-mutex"
 import axios from "axios"
 
+import {
+  getRequestedWithHeader,
+  userAgentHeader,
+} from "#shared/constants/user-agent.mjs"
 import { debug, warn } from "~/utils/console"
 
 import type { AxiosError } from "axios"
@@ -83,7 +87,12 @@ const refreshApiAccessToken = async (
   const url = `${apiUrl}v1/auth_tokens/token/`
 
   try {
-    const res = await axios.post<TokenResponse>(url, formData)
+    const res = await axios.post<TokenResponse>(url, formData, {
+      headers: {
+        ...userAgentHeader,
+        ...getRequestedWithHeader(true),
+      },
+    })
     process.tokenData.accessToken = res.data.access_token
     process.tokenData.accessTokenExpiry = currTimestamp() + res.data.expires_in
   } catch (e) {
