@@ -140,4 +140,50 @@ else
   docker start "$existing_container_id" 1>/dev/null
 fi
 
-docker exec "${shared_args[@]}" "$container_name" python3 "$OPENVERSE_PROJECT"/docker/dev_env/exec.py "${_cmd[@]}"
+if [[ -t 0 && -t 1 ]]; then
+  exec docker exec "${shared_args[@]}" "$container_name" python3 "$OPENVERSE_PROJECT"/docker/dev_env/exec.py "${_cmd[@]}"
+fi
+
+# Without a TTY (for example, inside git hooks), `docker exec` does not forward
+# SIGINT/SIGTERM to the container process. Put the command in its own process
+# group inside the container and forward host signals to that group.
+pgid_file="/tmp/ov-pgid-$$-${RANDOM}.pid"
+exec_args=("${shared_args[@]}" --env "OV_PGID_FILE=$pgid_file")
+child_pid=""
+
+# shellcheck disable=SC2329 # Invoked indirectly via trap handlers below.
+forward_signal() {
+  local sig="$1"
+  local exit_code="$2"
+  trap - INT TERM
+  docker exec "$container_name" sh -c '
+    pgid_file="$1"
+    sig="$2"
+    if [ -f "$pgid_file" ]; then
+      pgid=$(cat "$pgid_file" 2>/dev/null || true)
+      rm -f "$pgid_file"
+      if [ -n "$pgid" ]; then
+        kill -s "$sig" -- "-$pgid" 2>/dev/null || kill -s "$sig" "$pgid" 2>/dev/null || true
+        if [ "$sig" = "INT" ] && kill -0 -- "-$pgid" 2>/dev/null; then
+          sleep 0.1
+          kill -s TERM -- "-$pgid" 2>/dev/null || true
+        fi
+      fi
+    fi
+  ' _ "$pgid_file" "$sig" 2>/dev/null || true
+  if [ -n "$child_pid" ]; then
+    kill -s TERM "$child_pid" 2>/dev/null || true
+    wait "$child_pid" 2>/dev/null || true
+  fi
+  exit "$exit_code"
+}
+
+trap 'forward_signal INT 130' INT
+trap 'forward_signal TERM 143' TERM
+
+docker exec "${exec_args[@]}" "$container_name" python3 "$OPENVERSE_PROJECT"/docker/dev_env/exec.py "${_cmd[@]}" &
+child_pid=$!
+
+status=0
+wait "$child_pid" || status=$?
+exit "$status"

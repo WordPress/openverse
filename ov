@@ -133,7 +133,7 @@ clean)
 
 hook)
   # Arguments match the implementation of hooks installed by prek
-  "$_self" prek hook-impl \
+  exec "$_self" prek hook-impl \
     --config=.pre-commit-config.yaml \
     --hook-type="$2" \
     --hook-dir "$OPENVERSE_PROJECT"/.git/hooks \
@@ -142,7 +142,7 @@ hook)
   ;;
 
 *)
-  "$dev_env"/run.sh "$@"
+  exec "$dev_env"/run.sh "$@"
   ;;
 
 esac

@@ -1,5 +1,7 @@
 import json
 import os
+import signal
+import subprocess
 import sys
 from pathlib import Path
 from textwrap import dedent
@@ -102,11 +104,37 @@ def expand_aliases(args: list[str]):
 
 if __name__ == "__main__":
     args = expand_aliases(sys.argv[1:])
-    try:
-        if args is not None:
+    if args is None:
+        exit(0)
+
+    pgid_file = os.getenv("OV_PGID_FILE")
+    if not pgid_file:
+        try:
             os.execvp(args[0], args)
+        except FileNotFoundError:
+            print(f"{args[0]}: command not found")
+            exit(1)
+
+    pgid_path = Path(pgid_file)
+    proc = None
+
+    def _forward_to_group(signum: int, _frame) -> None:
+        if proc is not None and proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signum)
+            except ProcessLookupError:
+                pass
+
+    signal.signal(signal.SIGINT, _forward_to_group)
+    signal.signal(signal.SIGTERM, _forward_to_group)
+
+    try:
+        proc = subprocess.Popen(args, start_new_session=True)
+        pgid_path.write_text(f"{proc.pid}\n")
+        rc = proc.wait()
+        exit(128 - rc if rc < 0 else rc)
     except FileNotFoundError:
         print(f"{args[0]}: command not found")
         exit(1)
-    else:
-        exit(0)
+    finally:
+        pgid_path.unlink(missing_ok=True)
