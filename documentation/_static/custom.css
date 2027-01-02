@@ -1,0 +1,5 @@
+/* Highlight external insecure HTTP links in rendered documentation HTML. */
+a[href^="http://"]:not([href^="http://localhost"]):not([href^="http://127.0.0.1"]):not([href^="http://0.0.0.0"])
+{
+  border: 3px solid red;
+}

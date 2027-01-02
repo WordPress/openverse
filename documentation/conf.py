@@ -33,6 +33,7 @@ extensions = [
     "sphinxcontrib.mermaid",
     "link_issues",
     "link_usernames",
+    "check_insecure_links",
     "sphinx_copybutton",
     "notfound.extension",
     "sphinx_reredirects",
@@ -94,6 +95,7 @@ html_theme_options = {
 html_favicon = "_static/favicon.ico"
 
 html_static_path = ["_static"]
+html_css_files = ["custom.css"]
 html_extra_path = ["robots.txt", "ai.txt"]
 
 html_show_copyright = False
